@@ -16,6 +16,7 @@ import RescuePage from './pages/RescuePage';
 import AdoptionPage from './pages/AdoptionPage';
 import PetCarePage from './pages/PetCarePage';
 import HelperMapPage from './pages/HelperMapPage';
+import AdminPage from './pages/AdminPage';
 
 import {
   fetchRescues,
@@ -156,6 +157,18 @@ export default function App() {
               <ProtectedRoute>
                 <MainAppLayout onOpenRescueModal={() => setIsRescueModalOpen(true)}>
                   <HelperMapPage />
+                </MainAppLayout>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Protected Admin Command Center */}
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <MainAppLayout onOpenRescueModal={() => setIsRescueModalOpen(true)}>
+                  <AdminPage onDataChanged={loadData} />
                 </MainAppLayout>
               </ProtectedRoute>
             }

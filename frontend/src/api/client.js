@@ -169,3 +169,130 @@ export async function sendChatMessage(message, history = []) {
   }
   return json;
 }
+
+/**
+ * Admin Dashboard API Methods
+ */
+export async function fetchAdminOverview() {
+  const res = await fetch(`${API_BASE}/admin/overview`);
+  if (!res.ok) throw new Error('Failed to load admin overview');
+  return res.json();
+}
+
+export async function updateRescueStatus(id, status, note = '') {
+  const res = await fetch(`${API_BASE}/rescue/${id}/status`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, note })
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'Failed to update rescue status');
+  return json;
+}
+
+export async function deleteRescueCase(id) {
+  const res = await fetch(`${API_BASE}/admin/rescues/${id}`, { method: 'DELETE' });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'Failed to delete rescue case');
+  return json;
+}
+
+export async function createAdoptionPet(data) {
+  const res = await fetch(`${API_BASE}/admin/pets`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'Failed to add pet');
+  return json;
+}
+
+export async function deleteAdoptionPet(id) {
+  const res = await fetch(`${API_BASE}/admin/pets/${id}`, { method: 'DELETE' });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'Failed to remove pet');
+  return json;
+}
+
+export async function updateApplicationStatus(id, status) {
+  const res = await fetch(`${API_BASE}/admin/applications/${id}/status`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status })
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'Failed to update application status');
+  return json;
+}
+
+export async function updateConsultationStatus(id, status) {
+  const res = await fetch(`${API_BASE}/admin/consultations/${id}/status`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status })
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'Failed to update consultation status');
+  return json;
+}
+
+export async function createHelper(data) {
+  const res = await fetch(`${API_BASE}/admin/helpers`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'Failed to add helper');
+  return json;
+}
+
+export async function deleteHelper(id) {
+  const res = await fetch(`${API_BASE}/admin/helpers/${id}`, { method: 'DELETE' });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'Failed to delete helper');
+  return json;
+}
+
+export async function updateUserRole(id, role) {
+  const res = await fetch(`${API_BASE}/admin/users/${id}/role`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role })
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'Failed to update user role');
+  return json;
+}
+
+/**
+ * Rescue Intelligence: Priority Prediction, Live GPS & Smart Matching
+ */
+export async function predictRescuePriority(payload) {
+  const res = await fetch(`${API_BASE}/rescue/predict-priority`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error('Failed to predict emergency priority');
+  return res.json();
+}
+
+export async function updateRescueLocation(id, coords) {
+  const res = await fetch(`${API_BASE}/rescue/${id}/location`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(coords)
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'Failed to update live GPS location');
+  return json;
+}
+
+export async function rematchRescueHelper(id) {
+  const res = await fetch(`${API_BASE}/rescue/${id}/rematch`, { method: 'POST' });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || 'Failed to match nearest rescuer');
+  return json;
+}

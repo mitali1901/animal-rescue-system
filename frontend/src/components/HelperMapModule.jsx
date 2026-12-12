@@ -1,8 +1,18 @@
-import React, { useState, useEffect } from 'react';
-import { MapPin, Navigation, Phone, Star, ShieldCheck, Ambulance, Stethoscope, Users, RefreshCw } from 'lucide-react';
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  MapPin,
+  Navigation,
+  Phone,
+  Star,
+  Ambulance,
+  Radio,
+  Zap,
+  RefreshCw
+} from 'lucide-react';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { fetchNearbyHelpers } from '../api/client';
+import { fetchNearbyHelpers, fetchRescues, rematchRescueHelper } from '../api/client';
 
 // Custom Leaflet Icons for Pastel Aesthetic
 const createPastelIcon = (color, emoji) => {
@@ -32,6 +42,7 @@ const createPastelIcon = (color, emoji) => {
 
 const icons = {
   user: createPastelIcon('#FFCAD4', '📍'),
+  rescue: createPastelIcon('#FFD6A5', '🐾'),
   Clinic: createPastelIcon('#D8F3DC', '🩺'),
   Ambulance: createPastelIcon('#FFF1C5', '🚑'),
   Volunteer: createPastelIcon('#E8DEF8', '🙋'),
@@ -39,7 +50,6 @@ const icons = {
   Consultant: createPastelIcon('#FFD6A5', '💊')
 };
 
-// Component to dynamically recenter Leaflet map when location changes
 function MapRecenter({ center }) {
   const map = useMap();
   useEffect(() => {
@@ -49,11 +59,18 @@ function MapRecenter({ center }) {
 }
 
 export default function HelperMapModule() {
+  const [searchParams] = useSearchParams();
+  const initialRescueId = searchParams.get('rescueId');
+
   const [userLocation, setUserLocation] = useState({ lat: 40.758, lng: -73.9855, isDetected: false });
   const [helpers, setHelpers] = useState([]);
+  const [activeRescues, setActiveRescues] = useState([]);
+  const [selectedRescueId, setSelectedRescueId] = useState(initialRescueId || '');
   const [loading, setLoading] = useState(false);
   const [selectedType, setSelectedType] = useState('All');
-  const [locationStatusMsg, setLocationStatusMsg] = useState('Click below to auto-fetch your live location');
+  const [liveTracking, setLiveTracking] = useState(false);
+  const [locationStatusMsg, setLocationStatusMsg] = useState('Click below to auto-fetch your live GPS location');
+  const watchIdRef = useRef(null);
 
   const loadHelpers = async (lat, lng, type) => {
     setLoading(true);
@@ -67,11 +84,66 @@ export default function HelperMapModule() {
     }
   };
 
+  const loadRescues = async () => {
+    try {
+      const data = await fetchRescues();
+      const active = (data || []).filter(r => r.status !== 'Recovered');
+      setActiveRescues(active);
+      if (!selectedRescueId && active.length > 0) {
+        setSelectedRescueId(active[0].id);
+      }
+    } catch (err) {
+      console.error('Error fetching rescues:', err);
+    }
+  };
+
   useEffect(() => {
     loadHelpers(userLocation.lat, userLocation.lng, selectedType);
   }, [selectedType]);
 
-  // Location API Trigger
+  useEffect(() => {
+    loadRescues();
+  }, []);
+
+  // Live GPS Watch Mode
+  useEffect(() => {
+    if (!liveTracking) {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      setLocationStatusMsg('Geolocation API is not supported by your browser.');
+      setLiveTracking(false);
+      return;
+    }
+
+    setLocationStatusMsg('🔴 Live GPS Tracking active — streaming coordinates...');
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const newLat = pos.coords.latitude;
+        const newLng = pos.coords.longitude;
+        setUserLocation({ lat: newLat, lng: newLng, isDetected: true });
+        setLocationStatusMsg(`🔴 Live GPS: Lat ${newLat.toFixed(4)}, Lng ${newLng.toFixed(4)}`);
+        loadHelpers(newLat, newLng, selectedType);
+      },
+      () => {
+        setLocationStatusMsg('⚠️ Live GPS permission blocked. Showing active rescue zone.');
+        setLiveTracking(false);
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+
+    return () => {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+    };
+  }, [liveTracking, selectedType]);
+
   const handleFetchUserLocation = () => {
     if (!navigator.geolocation) {
       setLocationStatusMsg('Geolocation API is not supported by your browser.');
@@ -89,57 +161,151 @@ export default function HelperMapModule() {
         setLocationStatusMsg(`✅ Location fetched: Lat ${newLat.toFixed(4)}, Lng ${newLng.toFixed(4)}`);
         loadHelpers(newLat, newLng, selectedType);
       },
-      (error) => {
-        console.warn('Geolocation denied/error:', error.message);
-        setLocationStatusMsg('⚠️ Geolocation access blocked. Showing default NYC rescue zone.');
+      () => {
+        setLocationStatusMsg('⚠️ Geolocation access blocked. Showing default rescue zone.');
         setLoading(false);
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
   };
 
+  const handleRematch = async (rescueId) => {
+    try {
+      const res = await rematchRescueHelper(rescueId);
+      setActiveRescues(prev => prev.map(r => (r.id === rescueId ? res.rescue : r)));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const selectedRescue = activeRescues.find(r => r.id === selectedRescueId) || null;
+  const mapCenter = selectedRescue && Number.isFinite(selectedRescue.lat) && Number.isFinite(selectedRescue.lng)
+    ? [selectedRescue.lat, selectedRescue.lng]
+    : [userLocation.lat, userLocation.lng];
+
   return (
     <section style={{ padding: '20px 0 40px 0' }}>
       <div className="container">
-        
         {/* Module Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span className="badge-pastel-peach">📍 GPS Helper Finder API</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="badge-pastel-peach">📍 Live GPS Tracking & Smart Matching</span>
               <span style={{ fontSize: '0.85rem', color: '#5C677D' }}>Interactive Rescue Map</span>
             </div>
-            <h2 style={{ fontSize: '2rem', marginTop: '6px', margin: 0 }}>Find Nearby Animal Rescue Helpers</h2>
+            <h2 style={{ fontSize: '2rem', marginTop: '6px', margin: 0 }}>Live Rescue & Helper Tracker</h2>
             <p style={{ color: '#5C677D', fontSize: '0.95rem' }}>
-              Locate 24/7 emergency vet clinics, volunteer rescue ambulances, and animal responders nearest to your GPS coordinates.
+              Track active rescues live, auto-match the nearest rescuer, and monitor real-time distance & ETA.
             </p>
           </div>
 
-          {/* Location Fetcher Button */}
-          <button className="btn-pastel-primary" onClick={handleFetchUserLocation} disabled={loading}>
-            <Navigation size={18} className={loading ? 'animate-spin' : ''} />
-            <span>{loading ? 'Locating...' : 'Fetch My Live Location'}</span>
-          </button>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={liveTracking ? 'btn-pastel-primary' : 'btn-pastel-mint'}
+              onClick={() => setLiveTracking(v => !v)}
+            >
+              <Radio size={18} />
+              <span>{liveTracking ? 'Stop Live GPS' : 'Start Live GPS Tracking'}</span>
+            </button>
+            <button type="button" className="btn-pastel-outline" onClick={handleFetchUserLocation} disabled={loading}>
+              <Navigation size={18} />
+              <span>{loading ? 'Locating...' : 'Fetch My Location'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Location Status Message Bar */}
-        <div style={{ background: '#FFF1C5', padding: '10px 16px', borderRadius: '14px', marginBottom: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.88rem', color: '#5C4000' }}>
+        <div style={{ background: '#FFF1C5', padding: '10px 16px', borderRadius: '14px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.88rem', color: '#5C4000', flexWrap: 'wrap', gap: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <MapPin size={16} color="#E07A5F" />
             <strong>Location API Status:</strong> {locationStatusMsg}
           </div>
-          {userLocation.isDetected && (
+          {(userLocation.isDetected || liveTracking) && (
             <span style={{ background: '#FFFFFF', padding: '2px 10px', borderRadius: '10px', fontWeight: 700 }}>
-              GPS Active
+              {liveTracking ? '🔴 Live Stream' : 'GPS Active'}
             </span>
           )}
         </div>
+
+        {/* Active Rescue Smart-Match Bar */}
+        {activeRescues.length > 0 && (
+          <div style={{
+            background: '#FFFFFF',
+            padding: '14px 18px',
+            borderRadius: '18px',
+            marginBottom: '18px',
+            border: '1.5px solid #D8F3DC',
+            boxShadow: 'var(--shadow-soft)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 800, fontSize: '0.88rem', color: '#1B4332', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <Ambulance size={17} color="#2D6A4F" /> Track Active Rescue:
+              </span>
+              <select
+                value={selectedRescueId}
+                onChange={(e) => setSelectedRescueId(e.target.value)}
+                aria-label="Select active rescue to track"
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '12px',
+                  border: '1.5px solid #B7E4C7',
+                  fontWeight: 700,
+                  fontSize: '0.86rem',
+                  background: '#FAF6F0',
+                  color: '#2B2D42'
+                }}
+              >
+                {activeRescues.map(r => (
+                  <option key={r.id} value={r.id}>
+                    {r.title} ({r.priorityLevel || r.severity} • {r.locationName})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {selectedRescue?.matchedRescuer && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '0.85rem' }}>
+                <span className="badge-pastel-lilac">
+                  <Zap size={13} /> Priority {selectedRescue.priorityScore || 50}/100
+                </span>
+                <span className="badge-pastel-mint">
+                  Matched: {selectedRescue.matchedRescuer.name} • {selectedRescue.matchedRescuer.distanceKm} km (ETA ~{selectedRescue.matchedRescuer.etaMinutes} min)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleRematch(selectedRescue.id)}
+                  style={{
+                    border: '1px solid #B7E4C7',
+                    background: '#FFFFFF',
+                    borderRadius: '10px',
+                    padding: '5px 10px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px'
+                  }}
+                >
+                  <RefreshCw size={12} /> Re-match
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Type Filter Tabs */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
           {['All', 'Clinic', 'Ambulance', 'Volunteer', 'Hospital'].map(type => (
             <button
               key={type}
+              type="button"
               onClick={() => setSelectedType(type)}
               style={{
                 border: 'none',
@@ -160,16 +326,15 @@ export default function HelperMapModule() {
 
         {/* Map & Helper Cards Split View */}
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1.3fr) minmax(300px, 1fr)', gap: '24px' }}>
-          
           {/* Leaflet Map Window */}
           <div style={{ borderRadius: '24px', overflow: 'hidden', height: '480px', border: '3px solid #FFFFFF', boxShadow: '0 8px 30px rgba(0,0,0,0.08)', position: 'relative' }}>
             <MapContainer
-              center={[userLocation.lat, userLocation.lng]}
+              center={mapCenter}
               zoom={14}
               style={{ width: '100%', height: '100%' }}
               scrollWheelZoom={false}
             >
-              <MapRecenter center={[userLocation.lat, userLocation.lng]} />
+              <MapRecenter center={mapCenter} />
               <TileLayer
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -179,9 +344,39 @@ export default function HelperMapModule() {
               <Marker position={[userLocation.lat, userLocation.lng]} icon={icons.user}>
                 <Popup>
                   <strong>📍 Your Location</strong><br />
-                  GPS Center Point
+                  {liveTracking ? 'Live GPS Stream Active' : 'GPS Center Point'}
                 </Popup>
               </Marker>
+
+              {/* Active Rescue Markers */}
+              {activeRescues.map(r => (
+                <Marker key={r.id} position={[r.lat, r.lng]} icon={icons.rescue}>
+                  <Popup>
+                    <div style={{ padding: '4px' }}>
+                      <strong>🐾 {r.title}</strong>
+                      <div style={{ fontSize: '0.82rem', color: '#5C677D', margin: '4px 0' }}>{r.locationName}</div>
+                      <span style={{ fontSize: '0.76rem', background: '#FFCAD4', color: '#4A2E35', padding: '2px 8px', borderRadius: '8px', fontWeight: 700 }}>
+                        Priority {r.priorityScore || 50}/100 ({r.priorityLevel || r.severity})
+                      </span>
+                    </div>
+                  </Popup>
+                </Marker>
+              ))}
+
+              {/* Smart Match Route Line between Selected Rescue & Matched Rescuer */}
+              {selectedRescue?.matchedRescuer &&
+                Number.isFinite(selectedRescue.lat) &&
+                Number.isFinite(selectedRescue.lng) &&
+                Number.isFinite(selectedRescue.matchedRescuer.lat) &&
+                Number.isFinite(selectedRescue.matchedRescuer.lng) && (
+                  <Polyline
+                    positions={[
+                      [selectedRescue.lat, selectedRescue.lng],
+                      [selectedRescue.matchedRescuer.lat, selectedRescue.matchedRescuer.lng]
+                    ]}
+                    pathOptions={{ color: '#2D6A4F', weight: 4, dashArray: '8, 8' }}
+                  />
+              )}
 
               {/* Helper Markers */}
               {helpers.map(h => (
@@ -207,60 +402,74 @@ export default function HelperMapModule() {
 
           {/* Helper List Side Panel */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '480px', overflowY: 'auto', paddingRight: '4px' }}>
-            {helpers.map(h => (
-              <div key={h.id} className="card-pastel" style={{ background: '#FFFFFF', padding: '18px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                  <div>
-                    <h4 style={{ fontSize: '1.1rem', margin: 0 }}>{h.name}</h4>
-                    <span style={{ fontSize: '0.82rem', color: '#5C677D', fontWeight: 600 }}>{h.role}</span>
+            {helpers.map(h => {
+              const isMatched = selectedRescue?.matchedRescuer?.helperId === h.id;
+              return (
+                <div
+                  key={h.id}
+                  className="card-pastel"
+                  style={{
+                    background: '#FFFFFF',
+                    padding: '18px',
+                    border: isMatched ? '2px solid #52B788' : undefined
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px', gap: '8px' }}>
+                    <div>
+                      <h4 style={{ fontSize: '1.1rem', margin: 0 }}>{h.name}</h4>
+                      <span style={{ fontSize: '0.82rem', color: '#5C677D', fontWeight: 600 }}>{h.role}</span>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                      <span className="badge-pastel-mint">{h.distanceKm} km</span>
+                      {isMatched && (
+                        <span style={{ fontSize: '0.7rem', background: '#D8F3DC', color: '#1B4332', padding: '2px 8px', borderRadius: '999px', fontWeight: 800 }}>
+                          ⚡ Smart Matched
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <span className="badge-pastel-mint">
-                    {h.distanceKm} km
-                  </span>
-                </div>
 
-                <div style={{ fontSize: '0.85rem', color: '#5C677D', marginBottom: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                    <MapPin size={14} color="#E07A5F" /> {h.address}
+                  <div style={{ fontSize: '0.85rem', color: '#5C677D', marginBottom: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                      <MapPin size={14} color="#E07A5F" /> {h.address}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Star size={14} color="#FFB703" fill="#FFB703" /> Rating {h.rating} / 5.0
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Star size={14} color="#FFB703" fill="#FFB703" /> Rating {h.rating} / 5.0
+
+                  {/* Services Pills */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '14px' }}>
+                    {(h.services || []).map((srv, idx) => (
+                      <span key={idx} style={{ background: '#FAF6F0', color: '#5C677D', fontSize: '0.75rem', padding: '2px 8px', borderRadius: '8px' }}>
+                        {srv}
+                      </span>
+                    ))}
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <a
+                      href={`tel:${h.phone}`}
+                      className="btn-pastel-primary"
+                      style={{ flex: 1, textDecoration: 'none', justifyContent: 'center', fontSize: '0.85rem', padding: '8px 12px' }}
+                    >
+                      <Phone size={14} /> Call Helper
+                    </a>
+                    <button
+                      type="button"
+                      className="btn-pastel-mint"
+                      onClick={() => alert(`Emergency rescue signal dispatched to ${h.name}! Their team is on alert.`)}
+                      style={{ fontSize: '0.85rem', padding: '8px 12px' }}
+                    >
+                      Dispatch Signal
+                    </button>
                   </div>
                 </div>
-
-                {/* Services Pills */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '14px' }}>
-                  {h.services.map((srv, idx) => (
-                    <span key={idx} style={{ background: '#FAF6F0', color: '#5C677D', fontSize: '0.75rem', padding: '2px 8px', borderRadius: '8px' }}>
-                      {srv}
-                    </span>
-                  ))}
-                </div>
-
-                {/* Action Buttons */}
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <a
-                    href={`tel:${h.phone}`}
-                    className="btn-pastel-primary"
-                    style={{ flex: 1, textDecoration: 'none', justifyContent: 'center', fontSize: '0.85rem', padding: '8px 12px' }}
-                  >
-                    <Phone size={14} /> Call Helper
-                  </a>
-                  <button
-                    className="btn-pastel-mint"
-                    onClick={() => alert(`Emergency rescue signal dispatched to ${h.name}! Their team is on alert.`)}
-                    style={{ fontSize: '0.85rem', padding: '8px 12px' }}
-                  >
-                    Dispatch Signal
-                  </button>
-                </div>
-
-              </div>
-            ))}
+              );
+            })}
           </div>
-
         </div>
-
       </div>
     </section>
   );

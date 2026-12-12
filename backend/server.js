@@ -11,6 +11,7 @@ import helperRoutes from './routes/helpers.js';
 import usersRoutes from './routes/users.js';
 import chatbotRoutes from './routes/chatbot.js';
 import authRoutes from './routes/auth.js';
+import adminRoutes from './routes/admin.js';
 
 dotenv.config();
 
@@ -40,6 +41,7 @@ app.use('/api/rescue', rescueRoutes);
 app.use('/api/petcare', petcareRoutes);
 app.use('/api/helpers', helperRoutes);
 app.use('/api/users', usersRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

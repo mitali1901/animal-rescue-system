@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Heart, Stethoscope, MapPin, ShieldAlert, ChevronDown, Sparkles, LogOut, User } from 'lucide-react';
+import { Heart, Stethoscope, MapPin, ShieldAlert, ShieldCheck, ChevronDown, Sparkles, LogOut, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function Navbar({ onOpenRescueModal }) {
@@ -261,6 +261,31 @@ export default function Navbar({ onOpenRescueModal }) {
               <>
                 <MapPin size={16} color={isActive ? '#5C4000' : '#E07A5F'} />
                 <span>Nearby Helpers</span>
+              </>
+            )}
+          </NavLink>
+
+          {/* Admin Command Center */}
+          <NavLink
+            to="/admin"
+            style={({ isActive }) => ({
+              textDecoration: 'none',
+              background: isActive ? 'linear-gradient(135deg, #E8DEF8 0%, #D8B4F8 100%)' : 'transparent',
+              color: isActive ? '#3B1C54' : '#5C677D',
+              padding: '8px 14px',
+              borderRadius: '30px',
+              fontWeight: isActive ? 700 : 600,
+              fontSize: '0.9rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              transition: 'all 0.2s ease'
+            })}
+          >
+            {({ isActive }) => (
+              <>
+                <ShieldCheck size={16} color={isActive ? '#3B1C54' : '#9D4EDD'} />
+                <span>Admin</span>
               </>
             )}
           </NavLink>

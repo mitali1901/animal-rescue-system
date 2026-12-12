@@ -1,23 +1,77 @@
-import React, { useState } from 'react';
-import { ShieldAlert, Clock, MapPin, Phone, CheckCircle, AlertTriangle, PlusCircle } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ShieldAlert,
+  Clock,
+  MapPin,
+  CheckCircle,
+  PlusCircle,
+  Search,
+  Zap,
+  Ambulance,
+  Navigation,
+  ArrowUpDown
+} from 'lucide-react';
 
-export default function RescueModule({ rescues, onOpenRescueModal }) {
+const SYMPTOM_FILTERS = [
+  { label: 'All Symptoms', value: 'All' },
+  { label: 'Bleeding', value: 'bleed' },
+  { label: 'Fracture / Limping', value: 'limp' },
+  { label: 'Hit by Vehicle', value: 'car' },
+  { label: 'Breathing', value: 'breath' },
+  { label: 'Wound / Injury', value: 'wound' },
+  { label: 'Dehydration / Weak', value: 'weak' }
+];
+
+export default function RescueModule({ rescues = [], onOpenRescueModal }) {
   const [filterSeverity, setFilterSeverity] = useState('All');
+  const [symptomFilter, setSymptomFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState('priority'); // 'priority' | 'newest'
 
-  const filteredRescues = rescues.filter(r => {
-    if (filterSeverity === 'All') return true;
-    return r.severity.toLowerCase() === filterSeverity.toLowerCase();
-  });
+  const filteredRescues = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const sym = symptomFilter.toLowerCase();
 
-  const getSeverityBadge = (severity) => {
-    switch (severity.toLowerCase()) {
-      case 'high':
-        return <span className="badge-pastel-urgent">🚨 High Emergency</span>;
-      case 'medium':
-        return <span className="badge-pastel-peach">⚠️ Moderate Injury</span>;
-      default:
-        return <span className="badge-pastel-mint">💚 Stable</span>;
+    const list = rescues.filter((r) => {
+      const matchesSeverity =
+        filterSeverity === 'All' || (r.severity || '').toLowerCase() === filterSeverity.toLowerCase();
+
+      const matchesSymptom =
+        symptomFilter === 'All' ||
+        (r.detectedSymptoms || []).some((ds) => ds.toLowerCase().includes(sym)) ||
+        (r.description || '').toLowerCase().includes(sym) ||
+        (r.title || '').toLowerCase().includes(sym);
+
+      const matchesQuery =
+        !q ||
+        (r.title || '').toLowerCase().includes(q) ||
+        (r.description || '').toLowerCase().includes(q) ||
+        (r.animalType || '').toLowerCase().includes(q) ||
+        (r.breed || '').toLowerCase().includes(q) ||
+        (r.locationName || '').toLowerCase().includes(q) ||
+        (r.matchedRescuer?.name || '').toLowerCase().includes(q) ||
+        (r.detectedSymptoms || []).some((ds) => ds.toLowerCase().includes(q));
+
+      return matchesSeverity && matchesSymptom && matchesQuery;
+    });
+
+    if (sortBy === 'priority') {
+      return [...list].sort((a, b) => (b.priorityScore || 0) - (a.priorityScore || 0));
     }
+    return list;
+  }, [rescues, filterSeverity, symptomFilter, searchQuery, sortBy]);
+
+  const getPriorityBadge = (item) => {
+    const score = item.priorityScore ?? 50;
+    const level = item.priorityLevel || (score >= 75 ? 'Critical' : score >= 55 ? 'High' : 'Moderate');
+    if (level === 'Critical') {
+      return <span className="badge-pastel-urgent">⚡ Critical • {score}/100</span>;
+    }
+    if (level === 'High') {
+      return <span className="badge-pastel-peach">🚨 High • {score}/100</span>;
+    }
+    return <span className="badge-pastel-mint">💚 {level} • {score}/100</span>;
   };
 
   const getStatusBadge = (status) => {
@@ -26,6 +80,7 @@ export default function RescueModule({ rescues, onOpenRescueModal }) {
         return <span style={{ background: '#D8F3DC', color: '#1B4332', padding: '4px 12px', borderRadius: '20px', fontWeight: 700, fontSize: '0.8rem' }}>🎉 Fully Recovered</span>;
       case 'Under Vet Care':
         return <span style={{ background: '#E8DEF8', color: '#4A148C', padding: '4px 12px', borderRadius: '20px', fontWeight: 700, fontSize: '0.8rem' }}>🩺 Under Vet Care</span>;
+      case 'Dispatched':
       case 'Helper Dispatched':
         return <span style={{ background: '#FFF1C5', color: '#5C4000', padding: '4px 12px', borderRadius: '20px', fontWeight: 700, fontSize: '0.8rem' }}>🚑 Rescue Dispatched</span>;
       default:
@@ -36,17 +91,17 @@ export default function RescueModule({ rescues, onOpenRescueModal }) {
   return (
     <section style={{ padding: '20px 0 40px 0' }}>
       <div className="container">
-        
         {/* Module Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <span className="badge-pastel-peach">🚨 Emergency Rescue Hub</span>
-              <span style={{ fontSize: '0.85rem', color: '#5C677D' }}>{rescues.length} Active Cases</span>
+              <span className="badge-pastel-lilac"><Zap size={13} /> AI Priority Triage Active</span>
+              <span style={{ fontSize: '0.85rem', color: '#5C677D' }}>{rescues.length} Total Cases</span>
             </div>
             <h2 style={{ fontSize: '2rem', marginTop: '6px', margin: 0 }}>Cure & Save Injured Animals</h2>
             <p style={{ color: '#5C677D', fontSize: '0.95rem' }}>
-              Every second counts! Report an injured stray animal to dispatch nearest vet volunteers immediately.
+              Cases are automatically scored by symptom urgency and matched to the nearest available rescuer.
             </p>
           </div>
 
@@ -56,11 +111,95 @@ export default function RescueModule({ rescues, onOpenRescueModal }) {
           </button>
         </div>
 
+        {/* Smart Search & Priority Sort Bar */}
+        <div style={{
+          background: '#FFFFFF',
+          padding: '16px',
+          borderRadius: '20px',
+          boxShadow: 'var(--shadow-soft)',
+          border: '1px solid rgba(255, 202, 212, 0.45)',
+          marginBottom: '18px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px'
+        }}>
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ position: 'relative', flex: '1 1 280px', display: 'flex', alignItems: 'center' }}>
+              <Search size={17} color="#8D99AE" style={{ position: 'absolute', left: '14px' }} />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Smart Search: animal, symptom, landmark, or matched clinic..."
+                aria-label="Smart search rescue cases"
+                style={{
+                  width: '100%',
+                  padding: '10px 14px 10px 40px',
+                  borderRadius: '14px',
+                  border: '1.5px solid #EAEAEA',
+                  fontSize: '0.92rem',
+                  outline: 'none'
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.84rem', fontWeight: 700, color: '#5C677D' }}>
+                <ArrowUpDown size={15} /> Sort:
+              </span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                aria-label="Sort rescue cases"
+                style={{
+                  padding: '9px 14px',
+                  borderRadius: '12px',
+                  border: '1.5px solid #EAEAEA',
+                  fontWeight: 700,
+                  fontSize: '0.88rem',
+                  background: '#FAF6F0',
+                  color: '#2B2D42'
+                }}
+              >
+                <option value="priority">Predicted Priority (Critical First)</option>
+                <option value="newest">Most Recently Reported</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Symptom Filter Chips */}
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#8D99AE', textTransform: 'uppercase' }}>
+              Symptom Filter:
+            </span>
+            {SYMPTOM_FILTERS.map((sf) => (
+              <button
+                key={sf.value}
+                type="button"
+                onClick={() => setSymptomFilter(sf.value)}
+                style={{
+                  border: 'none',
+                  background: symptomFilter === sf.value ? '#E8DEF8' : '#FAF6F0',
+                  color: symptomFilter === sf.value ? '#4A148C' : '#5C677D',
+                  padding: '6px 13px',
+                  borderRadius: '999px',
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  cursor: 'pointer'
+                }}
+              >
+                {sf.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Severity Filter Pills */}
-        <div style={{ display: 'flex', gap: '10px', marginBottom: '24px' }}>
-          {['All', 'High', 'Medium', 'Low'].map(sev => (
+        <div style={{ display: 'flex', gap: '10px', marginBottom: '24px', flexWrap: 'wrap' }}>
+          {['All', 'Critical', 'High', 'Medium', 'Low'].map(sev => (
             <button
               key={sev}
+              type="button"
               onClick={() => setFilterSeverity(sev)}
               style={{
                 border: 'none',
@@ -82,19 +221,24 @@ export default function RescueModule({ rescues, onOpenRescueModal }) {
 
         {/* Rescue Cases Cards */}
         <div className="grid-cards">
-          {filteredRescues.map(item => (
+          {filteredRescues.length === 0 ? (
+            <div className="card-pastel" style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px' }}>
+              <p style={{ color: '#5C677D', fontWeight: 700, margin: 0 }}>
+                No rescue cases match your search or symptom filter.
+              </p>
+            </div>
+          ) : filteredRescues.map(item => (
             <div key={item.id} className="card-pastel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              
               <div>
                 {/* Photo & Badges */}
-                <div style={{ position: 'relative', height: '180px', borderRadius: '16px', overflow: 'hidden', marginBottom: '16px' }}>
+                <div style={{ position: 'relative', height: '180px', borderRadius: '16px', overflow: 'hidden', marginBottom: '14px' }}>
                   <img
                     src={item.imageUrl}
                     alt={item.title}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
                   <div style={{ position: 'absolute', top: '12px', left: '12px', display: 'flex', gap: '6px' }}>
-                    {getSeverityBadge(item.severity)}
+                    {getPriorityBadge(item)}
                   </div>
                   <div style={{ position: 'absolute', bottom: '12px', right: '12px' }}>
                     {getStatusBadge(item.status)}
@@ -102,12 +246,23 @@ export default function RescueModule({ rescues, onOpenRescueModal }) {
                 </div>
 
                 {/* Title & Info */}
-                <h3 style={{ fontSize: '1.25rem', marginBottom: '8px' }}>{item.title}</h3>
-                <p style={{ fontSize: '0.9rem', color: '#5C677D', marginBottom: '12px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                <h3 style={{ fontSize: '1.22rem', marginBottom: '6px' }}>{item.title}</h3>
+                <p style={{ fontSize: '0.9rem', color: '#5C677D', marginBottom: '10px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                   {item.description}
                 </p>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem', color: '#5C677D', marginBottom: '16px' }}>
+                {/* Detected Symptoms */}
+                {item.detectedSymptoms?.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
+                    {item.detectedSymptoms.map((sym) => (
+                      <span key={sym} style={{ background: '#FFF0F3', color: '#7A3B2E', padding: '2px 9px', borderRadius: '999px', fontSize: '0.74rem', fontWeight: 700, border: '1px solid #FFCAD4' }}>
+                        {sym}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem', color: '#5C677D', marginBottom: '12px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <MapPin size={16} color="#E07A5F" />
                     <strong>Location:</strong> {item.locationName}
@@ -117,6 +272,50 @@ export default function RescueModule({ rescues, onOpenRescueModal }) {
                     <strong>Reported:</strong> {new Date(item.reportedAt).toLocaleDateString()} by {item.reporterName}
                   </div>
                 </div>
+
+                {/* Smart Matched Rescuer & Live GPS Track */}
+                {item.matchedRescuer && (
+                  <div style={{
+                    background: '#E8F8F0',
+                    border: '1px solid #B7E4C7',
+                    borderRadius: '14px',
+                    padding: '10px 12px',
+                    marginBottom: '12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    flexWrap: 'wrap'
+                  }}>
+                    <div style={{ fontSize: '0.82rem', color: '#1B4332' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 800 }}>
+                        <Ambulance size={15} color="#2D6A4F" />
+                        <span>Matched: {item.matchedRescuer.name}</span>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#2D6A4F' }}>
+                        {item.matchedRescuer.distanceKm} km away • ETA ~{item.matchedRescuer.etaMinutes} min
+                      </div>
+                    </div>
+                    <Link
+                      to={`/helpers?rescueId=${item.id}`}
+                      style={{
+                        textDecoration: 'none',
+                        background: '#FFFFFF',
+                        color: '#1B4332',
+                        padding: '5px 10px',
+                        borderRadius: '10px',
+                        fontSize: '0.76rem',
+                        fontWeight: 800,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        border: '1px solid #95D5B2'
+                      }}
+                    >
+                      <Navigation size={12} /> Track Live
+                    </Link>
+                  </div>
+                )}
               </div>
 
               {/* Recovery Status Progress Timeline */}
@@ -125,21 +324,21 @@ export default function RescueModule({ rescues, onOpenRescueModal }) {
                   Rescue & Healing Timeline
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {item.timeline.map((step, idx) => (
+                  {(item.timeline || []).map((step, idx) => (
                     <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.82rem' }}>
                       <CheckCircle size={14} color="#52B788" style={{ marginTop: '2px', flexShrink: 0 }} />
                       <div>
-                        <strong>[{step.time}] {step.status}:</strong> {step.note}
+                        <strong style={{ color: '#2B2D42' }}>{step.status}</strong>{' '}
+                        <span style={{ color: '#8D99AE', fontSize: '0.75rem' }}>({step.time})</span>
+                        <div style={{ color: '#5C677D', fontSize: '0.78rem' }}>{step.note}</div>
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
-
             </div>
           ))}
         </div>
-
       </div>
     </section>
   );

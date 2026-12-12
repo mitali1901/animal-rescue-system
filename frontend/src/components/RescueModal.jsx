@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { X, ShieldAlert, MapPin, Send, Navigation, Upload, CheckCircle, AlertCircle } from 'lucide-react';
-import { submitRescueReport } from '../api/client';
+import React, { useState, useEffect } from 'react';
+import { X, ShieldAlert, MapPin, Send, Navigation, Upload, CheckCircle, AlertCircle, Zap, Ambulance } from 'lucide-react';
+import { submitRescueReport, predictRescuePriority } from '../api/client';
 
 export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
   const [formData, setFormData] = useState({
@@ -22,6 +22,27 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [successInfo, setSuccessInfo] = useState('');
+  const [prediction, setPrediction] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await predictRescuePriority({
+          title: formData.title,
+          description: formData.description,
+          animalType: formData.animalType,
+          severity: formData.severity,
+          lat: formData.lat,
+          lng: formData.lng
+        });
+        setPrediction(res);
+      } catch {
+        // Ignore transient prediction errors
+      }
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [isOpen, formData.title, formData.description, formData.animalType, formData.severity, formData.lat, formData.lng]);
 
   if (!isOpen) return null;
 
@@ -282,6 +303,53 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
                 />
               </div>
             </div>
+
+            {/* Live Emergency Priority Prediction & Smart Rescuer Match Preview */}
+            {prediction && (
+              <div style={{
+                background: prediction.priorityLevel === 'Critical' ? '#FFF0F3' : '#FAF6F0',
+                border: `1.5px solid ${prediction.priorityLevel === 'Critical' ? '#FFCAD4' : '#FFE5D9'}`,
+                borderRadius: '16px',
+                padding: '12px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+                fontSize: '0.84rem'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 800, color: '#2B2D42' }}>
+                    <Zap size={15} color="#E07A5F" />
+                    Emergency Priority Prediction:
+                  </span>
+                  <span style={{
+                    padding: '3px 10px',
+                    borderRadius: '999px',
+                    fontWeight: 800,
+                    background: prediction.priorityLevel === 'Critical' ? '#FFCAD4' : prediction.priorityLevel === 'High' ? '#FFF1C5' : '#D8F3DC',
+                    color: '#2B2D42'
+                  }}>
+                    {prediction.priorityLevel} ({prediction.priorityScore}/100)
+                  </span>
+                </div>
+                {prediction.detectedSymptoms?.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    {prediction.detectedSymptoms.map(sym => (
+                      <span key={sym} style={{ background: '#FFFFFF', padding: '2px 8px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 700, border: '1px solid #FFE5D9' }}>
+                        {sym}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {prediction.matchedRescuer && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#1B4332', fontWeight: 700 }}>
+                    <Ambulance size={15} color="#52B788" />
+                    <span>
+                      Nearest Match: {prediction.matchedRescuer.name} ({prediction.matchedRescuer.distanceKm} km • ETA ~{prediction.matchedRescuer.etaMinutes} min)
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>
               <button type="button" onClick={onClose} className="btn-pastel-outline" style={{ flex: 1, justifyContent: 'center' }}>
