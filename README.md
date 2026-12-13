@@ -173,3 +173,16 @@ Our team worked together to develop a technology-driven platform dedicated to an
 ### Project
 PawsCare – Animal Rescue & Pet Healing System
 
+---
+
+## 🐾 Adoption Management Improvements
+
+PawsCare provides an organized pet adoption management system to connect rescued animals with loving families.
+
+### Key Highlights
+- Browse available pets for adoption.
+- View detailed pet profiles and medical information.
+- Filter pets based on animal categories.
+- Submit adoption applications online.
+- Store adoption application details in the database.
+- Help animals find safe and caring homes.
