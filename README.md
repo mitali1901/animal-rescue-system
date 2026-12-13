@@ -186,3 +186,20 @@ PawsCare provides an organized pet adoption management system to connect rescued
 - Submit adoption applications online.
 - Store adoption application details in the database.
 - Help animals find safe and caring homes.
+
+
+---
+
+## 🚨 Rescue Case Management Improvements
+
+PawsCare offers a dedicated rescue management system to help volunteers respond to injured and abandoned animals.
+
+### Key Highlights
+
+- Report injured or abandoned animals.
+- Upload animal photographs with rescue reports.
+- Track rescue cases and their current status.
+- View rescue progress through an interactive recovery timeline.
+- Locate nearby rescue helpers and veterinary clinics.
+- Maintain rescue case information in the database.
+- Support faster coordination between volunteers and animal rescuers.
