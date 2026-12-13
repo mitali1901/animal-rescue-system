@@ -201,19 +201,4 @@ router.post('/:id/rematch', (req, res) => {
     return res.status(404).json({ error: 'Rescue case not found' });
   }
 
-  const matched = matchNearestRescuer(caseItem.lat, caseItem.lng, db.helpers || []);
-  caseItem.matchedRescuer = matched;
-  const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  if (matched) {
-    caseItem.timeline.push({
-      status: 'Smart Matched',
-      time: timeStr,
-      note: `Matched nearest responder: ${matched.name} (${matched.distanceKm} km, ETA ~${matched.etaMinutes} min)`
-    });
-  }
-
-  writeDb(db);
-  res.json({ message: 'Nearest rescuer matched', rescue: enrichRescueCase(caseItem, db.helpers || []) });
 });
-
-export default router;
