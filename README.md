@@ -162,3 +162,14 @@ This project is licensed under the MIT License.
 
 Our team worked together to develop a technology-driven platform dedicated to animal rescue, pet adoption, and veterinary care, aiming to make animal welfare services more accessible and efficient.
 
+---
+
+## 👥 Project Contributors
+
+- Lavanya Mahajan
+- Mitali Gupta
+- Tanmay Khosla
+
+### Project
+PawsCare – Animal Rescue & Pet Healing System
+
