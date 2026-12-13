@@ -8,6 +8,7 @@ import adoptionRoutes from './routes/adoption.js';
 import adoptRoutes from './routes/adopt.js';
 import petcareRoutes from './routes/petcare.js';
 import helperRoutes from './routes/helpers.js';
+import locationRoutes from './routes/location.js';
 import usersRoutes from './routes/users.js';
 import chatbotRoutes from './routes/chatbot.js';
 import authRoutes from './routes/auth.js';
@@ -40,6 +41,7 @@ app.use('/api/adoption', adoptionRoutes);
 app.use('/api/rescue', rescueRoutes);
 app.use('/api/petcare', petcareRoutes);
 app.use('/api/helpers', helperRoutes);
+app.use('/api/location', locationRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/admin', adminRoutes);
 
@@ -53,6 +55,23 @@ app.get('/api/db-status', (req, res) => {
   res.json({
     status: 'ok',
     mongo: getMongoStatus()
+  });
+});
+
+// Ensure unmatched /api/* routes always return JSON instead of Express HTML 404 pages
+app.use('/api', (req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `API endpoint not found: ${req.method} ${req.originalUrl}`
+  });
+});
+
+// Global API JSON error handler
+app.use((err, req, res, _next) => {
+  console.error('Unhandled API Error:', err);
+  res.status(err.status || 500).json({
+    success: false,
+    message: err.message || 'Internal server error'
   });
 });
 

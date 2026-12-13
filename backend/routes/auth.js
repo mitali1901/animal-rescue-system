@@ -174,7 +174,7 @@ router.post('/verify-otp', async (req, res) => {
 
   // Generate JWT token
   const token = jwt.sign(
-    { id: newUser.id, email: newUser.email, fullName: newUser.fullName },
+    { id: newUser.id, email: newUser.email, fullName: newUser.fullName, role: newUser.role },
     JWT_SECRET,
     { expiresIn: '7d' }
   );
@@ -289,7 +289,7 @@ router.post('/login', async (req, res) => {
 
   // 3. Generate JWT Token:
   const token = jwt.sign(
-    { id: user.id, email: user.email, fullName: user.fullName },
+    { id: user.id, email: user.email, fullName: user.fullName, role: user.role || 'member' },
     JWT_SECRET,
     { expiresIn: '7d' }
   );

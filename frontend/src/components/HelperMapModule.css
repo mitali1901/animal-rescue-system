@@ -1,0 +1,235 @@
+/* PawsCare Nearby Helpers & Real-Time GPS Map Styles */
+
+.helper-locator-section {
+  padding: 20px 0 48px 0;
+}
+
+.helper-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.helper-location-card {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1.5px solid #D8F3DC;
+  border-radius: 22px;
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.helper-location-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.helper-location-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.helper-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.helper-pill.blue { background: #DBEAFE; color: #1E40AF; }
+.helper-pill.mint { background: #D8F3DC; color: #1B4332; }
+.helper-pill.amber { background: #FFF1C5; color: #713F12; }
+.helper-pill.rose { background: #FFE4E6; color: #9F1239; }
+.helper-pill.lilac { background: #E8DEF8; color: #4A148C; }
+
+.helper-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.helper-filter-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.helper-split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.helper-map-shell {
+  border-radius: 24px;
+  overflow: hidden;
+  height: 540px;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+  position: relative;
+  background: #EAF4F4;
+}
+
+.helper-map-floating-btn {
+  position: absolute;
+  bottom: 18px;
+  right: 14px;
+  z-index: 450;
+  background: #FFFFFF;
+  color: #1E40AF;
+  border: 1.5px solid #BFDBFE;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 6px 18px rgba(30, 64, 175, 0.22);
+}
+
+.helper-map-floating-btn:hover {
+  background: #EFF6FF;
+}
+
+.helper-cards-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: 540px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.helper-search-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  background: #FAF6F0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid #FFE5D9;
+}
+
+.helper-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.helper-search-result-item {
+  text-align: left;
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  border-radius: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.84rem;
+  color: #2B2D42;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.helper-search-result-item:hover {
+  border-color: #52B788;
+  background: #F0FDF4;
+}
+
+.user-gps-pulse {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #2563EB;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.3), 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+.helper-route-panel {
+  background: #FFFFFF;
+  border-radius: 22px;
+  padding: 20px;
+  border: 2px solid #BFDBFE;
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.helper-route-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.helper-route-stat {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+.helper-facility-card {
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.helper-facility-card:hover {
+  border-color: #3B82F6 !important;
+  box-shadow: var(--shadow-hover);
+}
+
+.selected-hospital-pin {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #DC2626;
+  color: #FFFFFF;
+  border: 3px solid #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.45);
+}
+
+@media (max-width: 900px) {
+  .helper-split-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .helper-map-shell {
+    height: 380px;
+  }
+
+  .helper-cards-column {
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+}

@@ -16,34 +16,52 @@ import {
   Database,
   X,
   Zap,
-  Ambulance
+  Ambulance,
+  Edit3,
+  Power,
+  Radio,
+  AlertTriangle
 } from 'lucide-react';
 import {
   fetchAdminOverview,
   updateRescueStatus,
+  assignHelperToRescue,
+  updateDispatchStatus,
   deleteRescueCase,
   createAdoptionPet,
   deleteAdoptionPet,
   updateApplicationStatus,
   updateConsultationStatus,
   createHelper,
+  updateHelper,
+  toggleHelperActiveStatus,
   deleteHelper,
   updateUserRole,
-  rematchRescueHelper
+  rematchRescueHelper,
+  searchIndianLocations
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import AdminOperationsMap from '../components/AdminOperationsMap';
 import './AdminPage.css';
 
-const RESCUE_STATUSES = ['Reported', 'Dispatched', 'Under Vet Care', 'Recovered'];
+const RESCUE_STATUSES = [
+  'Reported',
+  'Assigned',
+  'Rescuer On The Way',
+  'Animal Rescued',
+  'Treatment In Progress',
+  'Resolved'
+];
 const APPLICATION_STATUSES = ['Pending Review', 'Approved', 'Rejected'];
 const CONSULTATION_STATUSES = ['Assigned to Vet', 'In Progress', 'Completed', 'Cancelled'];
 
 const TABS = [
-  { id: 'rescues', label: 'Rescue Cases', icon: ShieldAlert },
+  { id: 'rescues', label: 'Rescue Cases & Map', icon: ShieldAlert },
+  { id: 'dispatches', label: 'Dispatch & History', icon: Radio },
+  { id: 'helpers', label: 'Helpers & Hospitals', icon: MapPin },
   { id: 'applications', label: 'Adoption Apps', icon: FileText },
   { id: 'pets', label: 'Adoption Pets', icon: Heart },
   { id: 'consultations', label: 'Vet Consultations', icon: Stethoscope },
-  { id: 'helpers', label: 'Helpers & Clinics', icon: MapPin },
   { id: 'users', label: 'Users', icon: Users }
 ];
 
@@ -63,21 +81,31 @@ const INITIAL_PET_FORM = {
 };
 
 const INITIAL_HELPER_FORM = {
+  id: '',
   name: '',
-  type: 'Vet Clinic',
-  role: 'Emergency Veterinarian',
+  organization: '',
+  type: 'Clinic',
+  role: 'Veterinary Clinic',
   address: '',
+  city: '',
+  state: '',
+  pincode: '',
   phone: '',
-  services: 'Emergency Care, Surgery, Vaccination',
-  lat: '40.7580',
-  lng: '-73.9855',
-  available247: true
+  phoneVerified: false,
+  website: '',
+  operatingHours: '',
+  hoursVerified: false,
+  services: 'Veterinary Care, Emergency Care',
+  lat: '',
+  lng: '',
+  available247: false,
+  isVerified: true
 };
 
 function getRescuePillClass(status) {
-  if (status === 'Recovered') return 'mint';
-  if (status === 'Under Vet Care') return 'lilac';
-  if (status === 'Dispatched') return 'amber';
+  if (status === 'Resolved') return 'mint';
+  if (status === 'Treatment In Progress' || status === 'Animal Rescued') return 'lilac';
+  if (status === 'Assigned' || status === 'Rescuer On The Way') return 'amber';
   return 'rose';
 }
 
@@ -96,6 +124,8 @@ function getConsultPillClass(status) {
 
 export default function AdminPage({ onDataChanged }) {
   const { user: currentUser } = useAuth();
+  const isAdmin = currentUser?.role === 'admin';
+
   const [activeTab, setActiveTab] = useState('rescues');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -104,12 +134,18 @@ export default function AdminPage({ onDataChanged }) {
   const [statusFilter, setStatusFilter] = useState('All');
   const [toast, setToast] = useState(null);
 
+  // Assignment state per rescue row
+  const [assignSelections, setAssignSelections] = useState({});
+
   // Forms & Confirmation Dialog State
   const [petForm, setPetForm] = useState(INITIAL_PET_FORM);
   const [helperForm, setHelperForm] = useState(INITIAL_HELPER_FORM);
+  const [editingHelperId, setEditingHelperId] = useState(null);
+  const [lookupResults, setLookupResults] = useState([]);
+  const [lookingUpCoords, setLookingUpCoords] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState(null);
 
-  // Native <dialog> refs (Modern Web Guidance)
+  // Native <dialog> refs
   const addPetDialogRef = useRef(null);
   const addHelperDialogRef = useRef(null);
   const confirmDialogRef = useRef(null);
@@ -117,7 +153,7 @@ export default function AdminPage({ onDataChanged }) {
 
   const showToast = (message) => {
     setToast(message);
-    setTimeout(() => setToast(null), 3200);
+    setTimeout(() => setToast(null), 3500);
   };
 
   const loadOverview = async (isManual = false) => {
@@ -194,12 +230,38 @@ export default function AdminPage({ onDataChanged }) {
     }
   };
 
+  const handleAssignHelper = async (rescueId, defaultHelperId) => {
+    const helperId = assignSelections[rescueId] || defaultHelperId;
+    if (!helperId) {
+      showToast('Select a helper first before assigning.');
+      return;
+    }
+    try {
+      const res = await assignHelperToRescue(rescueId, helperId);
+      showToast(res.message || 'Helper assigned to rescue!');
+      await loadOverview();
+      onDataChanged?.();
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
   const handleRematchRescuer = async (id) => {
     try {
       const res = await rematchRescueHelper(id);
-      showToast(`Matched ${res.rescue?.matchedRescuer?.name || 'nearest rescuer'}`);
+      showToast(`Suggested ${res.rescue?.matchedRescuer?.name || 'nearest rescuer'}`);
       await loadOverview();
       onDataChanged?.();
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handleDispatchStatus = async (dispatchId, status) => {
+    try {
+      await updateDispatchStatus(dispatchId, status);
+      showToast(`Dispatch marked ${status}`);
+      await loadOverview();
     } catch (err) {
       showToast(err.message);
     }
@@ -250,13 +312,84 @@ export default function AdminPage({ onDataChanged }) {
     }
   };
 
-  const handleCreateHelper = async (e) => {
+  const openAddHelperDialog = () => {
+    setEditingHelperId(null);
+    setHelperForm(INITIAL_HELPER_FORM);
+    setLookupResults([]);
+    addHelperDialogRef.current?.showModal();
+  };
+
+  const openEditHelperDialog = (h) => {
+    setEditingHelperId(h.id);
+    setHelperForm({
+      id: h.id,
+      name: h.name || '',
+      organization: h.organization || '',
+      type: h.type || 'Clinic',
+      role: h.role || '',
+      address: h.address || '',
+      city: h.city || '',
+      state: h.state || '',
+      pincode: h.pincode || '',
+      phone: h.phone || '',
+      phoneVerified: Boolean(h.phoneVerified),
+      website: h.website || '',
+      operatingHours: h.operatingHours || '',
+      hoursVerified: Boolean(h.hoursVerified),
+      services: Array.isArray(h.services) ? h.services.join(', ') : '',
+      lat: String(h.lat ?? ''),
+      lng: String(h.lng ?? ''),
+      available247: Boolean(h.available247),
+      isVerified: Boolean(h.isVerified)
+    });
+    setLookupResults([]);
+    addHelperDialogRef.current?.showModal();
+  };
+
+  const handleLookupHelperCoords = async () => {
+    const query = [helperForm.address, helperForm.city, helperForm.state].filter(Boolean).join(', ');
+    if (query.trim().length < 2) {
+      showToast('Enter an address or city first to look up coordinates.');
+      return;
+    }
+    setLookingUpCoords(true);
+    try {
+      const res = await searchIndianLocations(query);
+      setLookupResults(res.results || []);
+      if (!res.results || res.results.length === 0) {
+        showToast('No matching Indian coordinates found. Try a shorter city/area name.');
+      }
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setLookingUpCoords(false);
+    }
+  };
+
+  const handleSaveHelper = async (e) => {
     e.preventDefault();
     try {
-      await createHelper(helperForm);
-      showToast(`${helperForm.name} added to helper network!`);
+      if (editingHelperId) {
+        await updateHelper(editingHelperId, helperForm);
+        showToast(`${helperForm.name} updated!`);
+      } else {
+        await createHelper(helperForm);
+        showToast(`${helperForm.name} added to helper network!`);
+      }
       setHelperForm(INITIAL_HELPER_FORM);
+      setEditingHelperId(null);
       addHelperDialogRef.current?.close();
+      await loadOverview();
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handleToggleHelperActive = async (helper) => {
+    const nextActive = helper.isActive === false;
+    try {
+      await toggleHelperActiveStatus(helper.id, nextActive);
+      showToast(`${helper.name} ${nextActive ? 'activated' : 'deactivated'}`);
       await loadOverview();
     } catch (err) {
       showToast(err.message);
@@ -280,7 +413,10 @@ export default function AdminPage({ onDataChanged }) {
   const applications = overview?.adoptionApplications || [];
   const consultations = overview?.consultationRequests || [];
   const helpers = overview?.helpers || [];
+  const dispatches = overview?.dispatches || [];
+  const rescueTracking = overview?.rescueTracking || [];
   const users = overview?.users || [];
+  const activeHelpers = helpers.filter(h => h.isActive !== false);
 
   const q = searchQuery.trim().toLowerCase();
 
@@ -291,6 +427,16 @@ export default function AdminPage({ onDataChanged }) {
       r.animalType?.toLowerCase().includes(q) ||
       r.locationName?.toLowerCase().includes(q) ||
       r.reporterName?.toLowerCase().includes(q);
+    return matchesStatus && matchesSearch;
+  });
+
+  const filteredTracking = rescueTracking.filter((t) => {
+    const matchesStatus = statusFilter === 'All' || t.eventType === statusFilter;
+    const matchesSearch = !q ||
+      t.helperName?.toLowerCase().includes(q) ||
+      t.address?.toLowerCase().includes(q) ||
+      t.notes?.toLowerCase().includes(q) ||
+      t.rescueId?.toLowerCase().includes(q);
     return matchesStatus && matchesSearch;
   });
 
@@ -325,6 +471,7 @@ export default function AdminPage({ onDataChanged }) {
     const matchesSearch = !q ||
       h.name?.toLowerCase().includes(q) ||
       h.type?.toLowerCase().includes(q) ||
+      h.city?.toLowerCase().includes(q) ||
       h.address?.toLowerCase().includes(q);
     return matchesSearch;
   });
@@ -339,10 +486,11 @@ export default function AdminPage({ onDataChanged }) {
 
   const tabCounts = {
     rescues: rescues.length,
+    dispatches: rescueTracking.length,
+    helpers: helpers.length,
     applications: applications.length,
     pets: adoptions.length,
     consultations: consultations.length,
-    helpers: helpers.length,
     users: users.length
   };
 
@@ -360,10 +508,13 @@ export default function AdminPage({ onDataChanged }) {
               <Database size={13} />
               {mongo.connected ? 'MongoDB Atlas Connected' : 'JSON Local Store Active'}
             </span>
+            <span className={`status-pill ${isAdmin ? 'mint' : 'amber'}`}>
+              {isAdmin ? 'Admin Authenticated' : `Signed in as ${currentUser?.role || 'member'}`}
+            </span>
           </div>
           <h2 style={{ fontSize: '2.1rem', margin: 0 }}>PawsCare Operations & Management</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', marginTop: '4px' }}>
-            Manage live rescue dispatches, adoption applications, shelter pets, vet consultations, helpers, and user roles.
+            Manage live India rescue maps, assign nearby hospitals/helpers, track dispatches, and maintain verified helper records.
           </p>
         </div>
 
@@ -378,9 +529,11 @@ export default function AdminPage({ onDataChanged }) {
           <button
             type="button"
             className="btn-pastel-amber"
-            onClick={() => addHelperDialogRef.current?.showModal()}
+            onClick={openAddHelperDialog}
+            disabled={!isAdmin}
+            title={!isAdmin ? 'Administrator role required to manage helper records' : 'Add Helper / Hospital'}
           >
-            <Plus size={17} /> Add Helper / Clinic
+            <Plus size={17} /> Add Helper / Hospital
           </button>
           <button
             type="button"
@@ -392,6 +545,30 @@ export default function AdminPage({ onDataChanged }) {
           </button>
         </div>
       </div>
+
+      {/* Role Notice for Non-Admin Users */}
+      {!isAdmin && (
+        <div
+          style={{
+            background: '#FEF3C7',
+            border: '1.5px solid #FCD34D',
+            color: '#78350F',
+            borderRadius: '16px',
+            padding: '12px 16px',
+            marginBottom: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            fontSize: '0.88rem',
+            fontWeight: 700
+          }}
+        >
+          <AlertTriangle size={18} />
+          <span>
+            Read-only view: Helper record management, rescue assignments, and rescue status updates require an authenticated Administrator account (<code>role: admin</code>).
+          </span>
+        </div>
+      )}
 
       {/* KPI Summary Cards */}
       <section aria-label="System overview metrics" className="admin-kpi-grid">
@@ -406,6 +583,28 @@ export default function AdminPage({ onDataChanged }) {
           <div className="admin-kpi-sub">
             {stats.activeRescues ?? 0} active • {stats.criticalRescues ?? 0} critical
           </div>
+        </div>
+
+        <div className="admin-kpi-card">
+          <div className="admin-kpi-top">
+            <span className="admin-kpi-label">Pending Dispatches</span>
+            <span className="admin-kpi-icon" style={{ background: '#FFE4E6', color: '#BE123C' }}>
+              <Radio size={19} />
+            </span>
+          </div>
+          <div className="admin-kpi-value">{stats.pendingDispatches ?? 0}</div>
+          <div className="admin-kpi-sub">{dispatches.length} total signals</div>
+        </div>
+
+        <div className="admin-kpi-card">
+          <div className="admin-kpi-top">
+            <span className="admin-kpi-label">Helper Network</span>
+            <span className="admin-kpi-icon" style={{ background: '#E0F2FE', color: '#0369A1' }}>
+              <MapPin size={19} />
+            </span>
+          </div>
+          <div className="admin-kpi-value">{stats.totalHelpers ?? 0}</div>
+          <div className="admin-kpi-sub">{stats.helpers247 ?? 0} verified 24/7</div>
         </div>
 
         <div className="admin-kpi-card">
@@ -428,28 +627,6 @@ export default function AdminPage({ onDataChanged }) {
           </div>
           <div className="admin-kpi-value">{stats.totalPets ?? 0}</div>
           <div className="admin-kpi-sub">{stats.urgentFosterPets ?? 0} urgent foster</div>
-        </div>
-
-        <div className="admin-kpi-card">
-          <div className="admin-kpi-top">
-            <span className="admin-kpi-label">Vet Consults</span>
-            <span className="admin-kpi-icon" style={{ background: '#E8DEF8', color: '#4A148C' }}>
-              <Stethoscope size={19} />
-            </span>
-          </div>
-          <div className="admin-kpi-value">{stats.totalConsultations ?? 0}</div>
-          <div className="admin-kpi-sub">{stats.openConsultations ?? 0} open requests</div>
-        </div>
-
-        <div className="admin-kpi-card">
-          <div className="admin-kpi-top">
-            <span className="admin-kpi-label">Helper Network</span>
-            <span className="admin-kpi-icon" style={{ background: '#E0F2FE', color: '#0369A1' }}>
-              <MapPin size={19} />
-            </span>
-          </div>
-          <div className="admin-kpi-value">{stats.totalHelpers ?? 0}</div>
-          <div className="admin-kpi-sub">{stats.helpers247 ?? 0} open 24/7</div>
         </div>
 
         <div className="admin-kpi-card">
@@ -526,6 +703,21 @@ export default function AdminPage({ onDataChanged }) {
               </select>
             )}
 
+            {activeTab === 'dispatches' && (
+              <select
+                className="admin-select"
+                aria-label="Filter tracking event type"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="All">All Events</option>
+                <option value="dispatch_signal">Dispatch Signals</option>
+                <option value="assignment">Helper Assignments</option>
+                <option value="rescue_reported">Rescue Reports</option>
+                <option value="location_update">Live GPS Checkpoints</option>
+              </select>
+            )}
+
             {activeTab === 'applications' && (
               <select
                 className="admin-select"
@@ -554,98 +746,301 @@ export default function AdminPage({ onDataChanged }) {
           <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-muted)' }}>
             Showing {
               activeTab === 'rescues' ? filteredRescues.length :
+              activeTab === 'dispatches' ? filteredTracking.length :
+              activeTab === 'helpers' ? filteredHelpers.length :
               activeTab === 'applications' ? filteredApplications.length :
               activeTab === 'pets' ? filteredPets.length :
               activeTab === 'consultations' ? filteredConsultations.length :
-              activeTab === 'helpers' ? filteredHelpers.length :
               filteredUsers.length
             } records
           </span>
         </div>
 
-        {/* 1. RESCUE CASES TABLE */}
+        {/* 1. RESCUE CASES + LIVE INDIA OPERATIONS MAP */}
         {activeTab === 'rescues' && (
-          <div className="admin-table-wrapper" tabIndex={0} role="region" aria-labelledby="rescues-table-caption">
+          <>
+            <AdminOperationsMap rescues={rescues} helpers={helpers} dispatches={dispatches} />
+
+            <div className="admin-table-wrapper" tabIndex={0} role="region" aria-labelledby="rescues-table-caption">
+              <table className="admin-table">
+                <caption id="rescues-table-caption">Rescue Cases Management Table</caption>
+                <thead>
+                  <tr>
+                    <th>Case Title</th>
+                    <th>Priority</th>
+                    <th>GPS & Address</th>
+                    <th>Assigned / Suggested Helper</th>
+                    <th>Assign Nearby Helper</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRescues.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
+                        No rescue cases match your filter.
+                      </td>
+                    </tr>
+                  ) : filteredRescues.map((r) => {
+                    const helperOptions = (r.suggestedHelpers && r.suggestedHelpers.length > 0)
+                      ? r.suggestedHelpers
+                      : activeHelpers.map(h => ({ helperId: h.id, name: h.name, distanceKm: null }));
+                    const selectedHelperId = assignSelections[r.id] || r.assignedHelper?.helperId || helperOptions[0]?.helperId || '';
+
+                    return (
+                      <tr key={r.id}>
+                        <th>
+                          <div>{r.title}</div>
+                          <small style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
+                            {r.animalType} ({r.breed || 'Unknown'})
+                          </small>
+                        </th>
+                        <td data-label="Priority">
+                          <span className={`status-pill ${r.priorityLevel === 'Critical' ? 'rose' : r.priorityLevel === 'High' ? 'amber' : 'mint'}`}>
+                            <Zap size={12} /> {r.priorityLevel || r.severity} ({r.priorityScore || 50}/100)
+                          </span>
+                        </td>
+                        <td data-label="GPS & Address">
+                          <div>{r.locationName}</div>
+                          {Number.isFinite(parseFloat(r.lat)) && Number.isFinite(parseFloat(r.lng)) && (
+                            <small style={{ color: '#2563EB', fontWeight: 700 }}>
+                              {Number(r.lat).toFixed(4)}, {Number(r.lng).toFixed(4)}
+                            </small>
+                          )}
+                        </td>
+                        <td data-label="Assigned / Suggested">
+                          {r.assignedHelper ? (
+                            <div>
+                              <span className="status-pill mint" style={{ marginBottom: '3px' }}>Confirmed</span>
+                              <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>{r.assignedHelper.name}</div>
+                            </div>
+                          ) : r.matchedRescuer ? (
+                            <div>
+                              <span className="status-pill amber" style={{ marginBottom: '3px' }}>Suggested</span>
+                              <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>{r.matchedRescuer.name}</div>
+                              {r.matchedRescuer.distanceKm !== null && (
+                                <small style={{ color: '#2D6A4F', fontWeight: 700 }}>
+                                  {r.matchedRescuer.distanceKm} km • ETA ~{r.matchedRescuer.etaMinutes}m
+                                </small>
+                              )}
+                            </div>
+                          ) : (
+                            <span style={{ color: 'var(--text-muted)' }}>No GPS / Unmatched</span>
+                          )}
+                        </td>
+                        <td data-label="Assign Helper">
+                          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                            <select
+                              className="admin-select"
+                              style={{ maxWidth: '175px', fontSize: '0.8rem', padding: '6px 8px' }}
+                              value={selectedHelperId}
+                              onChange={(e) => setAssignSelections(prev => ({ ...prev, [r.id]: e.target.value }))}
+                              disabled={!isAdmin}
+                            >
+                              {helperOptions.map(opt => (
+                                <option key={opt.helperId} value={opt.helperId}>
+                                  {opt.name}{opt.distanceKm !== null ? ` (${opt.distanceKm} km)` : ''}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              className="admin-icon-btn approve"
+                              disabled={!isAdmin}
+                              onClick={() => handleAssignHelper(r.id, selectedHelperId)}
+                            >
+                              Assign
+                            </button>
+                          </div>
+                        </td>
+                        <td data-label="Status">
+                          <select
+                            className="admin-select"
+                            aria-label={`Change status for ${r.title}`}
+                            value={r.status}
+                            disabled={!isAdmin}
+                            onChange={(e) => handleRescueStatusChange(r.id, e.target.value)}
+                          >
+                            {RESCUE_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                          </select>
+                        </td>
+                        <td data-label="Actions">
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="admin-icon-btn approve"
+                              title="Re-match nearest rescuer"
+                              onClick={() => handleRematchRescuer(r.id)}
+                            >
+                              <Ambulance size={14} /> Match
+                            </button>
+                            <button
+                              type="button"
+                              className="admin-icon-btn danger"
+                              disabled={!isAdmin}
+                              onClick={() => openConfirmDelete('rescue', r.id, r.title)}
+                            >
+                              <Trash2 size={14} /> Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
+        {/* 2. DISPATCH SIGNALS & ASSIGNMENT HISTORY */}
+        {activeTab === 'dispatches' && (
+          <div className="admin-table-wrapper" tabIndex={0} role="region" aria-labelledby="dispatches-table-caption">
             <table className="admin-table">
-              <caption id="rescues-table-caption">Rescue Cases Management Table</caption>
+              <caption id="dispatches-table-caption">Dispatch Signals & Rescue Tracking History</caption>
               <thead>
                 <tr>
-                  <th>Case Title</th>
-                  <th>Predicted Priority</th>
-                  <th>Location</th>
-                  <th>Matched Rescuer</th>
+                  <th>Event Type</th>
+                  <th>Helper / Facility</th>
+                  <th>Location & Coordinates</th>
+                  <th>Notes / Requested By</th>
+                  <th>Time</th>
                   <th>Status</th>
-                  <th>Update Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTracking.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
+                      No dispatch signals or GPS tracking events recorded yet.
+                    </td>
+                  </tr>
+                ) : filteredTracking.map(t => (
+                  <tr key={t.id}>
+                    <th>
+                      <span className={`status-pill ${t.eventType === 'dispatch_signal' ? 'rose' : t.eventType === 'assignment' ? 'mint' : 'lilac'}`}>
+                        {t.eventType}
+                      </span>
+                    </th>
+                    <td data-label="Helper">{t.helperName || '—'}</td>
+                    <td data-label="Location">
+                      <div>{t.address || 'GPS Checkpoint'}</div>
+                      <small style={{ color: '#2563EB' }}>{Number(t.lat).toFixed(4)}, {Number(t.lng).toFixed(4)}</small>
+                    </td>
+                    <td data-label="Notes">
+                      <div>{t.notes}</div>
+                      <small style={{ color: 'var(--text-muted)' }}>By: {t.requestedBy}</small>
+                    </td>
+                    <td data-label="Time">{t.recordedAt ? new Date(t.recordedAt).toLocaleString() : '—'}</td>
+                    <td data-label="Status">
+                      <span className={`status-pill ${t.status === 'Confirmed' || t.status === 'Assigned' ? 'mint' : 'amber'}`}>
+                        {t.status}
+                      </span>
+                    </td>
+                    <td data-label="Action">
+                      {t.eventType === 'dispatch_signal' && (
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <button
+                            type="button"
+                            className="admin-icon-btn approve"
+                            disabled={!isAdmin}
+                            onClick={() => handleDispatchStatus(t.id, 'Confirmed')}
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-icon-btn danger"
+                            disabled={!isAdmin}
+                            onClick={() => handleDispatchStatus(t.id, 'Dismissed')}
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* 3. HELPERS & HOSPITALS TABLE (Add / Edit / Deactivate / Delete) */}
+        {activeTab === 'helpers' && (
+          <div className="admin-table-wrapper" tabIndex={0} role="region" aria-labelledby="helpers-table-caption">
+            <table className="admin-table">
+              <caption id="helpers-table-caption">Registered Indian Animal Hospitals, Clinics, NGOs & Volunteers</caption>
+              <thead>
+                <tr>
+                  <th>Name & Organisation</th>
+                  <th>Category</th>
+                  <th>City & Address</th>
+                  <th>Contact & Hours</th>
+                  <th>Status</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredRescues.length === 0 ? (
+                {filteredHelpers.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
-                      No rescue cases match your filter.
+                    <td colSpan={6} style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
+                      No helpers match your search.
                     </td>
                   </tr>
-                ) : filteredRescues.map((r) => (
-                  <tr key={r.id}>
+                ) : filteredHelpers.map((h) => (
+                  <tr key={h.id} style={{ opacity: h.isActive === false ? 0.6 : 1 }}>
                     <th>
-                      <div>{r.title}</div>
+                      <div>{h.name}</div>
                       <small style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
-                        {r.animalType} ({r.breed || 'Unknown'})
+                        {h.isVerified ? '✅ Verified Record' : 'Unverified'} • {h.lat?.toFixed(4)}, {h.lng?.toFixed(4)}
                       </small>
                     </th>
-                    <td data-label="Predicted Priority">
-                      <span className={`status-pill ${r.priorityLevel === 'Critical' ? 'rose' : r.priorityLevel === 'High' ? 'amber' : 'mint'}`}>
-                        <Zap size={12} /> {r.priorityLevel || r.severity} ({r.priorityScore || 50}/100)
-                      </span>
-                      {r.detectedSymptoms?.length > 0 && (
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                          {r.detectedSymptoms.slice(0, 2).join(', ')}
-                        </div>
-                      )}
+                    <td data-label="Category">
+                      <span className="status-pill lilac">{h.type}</span>
                     </td>
-                    <td data-label="Location">{r.locationName}</td>
-                    <td data-label="Matched Rescuer">
-                      {r.matchedRescuer ? (
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>{r.matchedRescuer.name}</div>
-                          <small style={{ color: '#2D6A4F', fontWeight: 700 }}>
-                            {r.matchedRescuer.distanceKm} km • ETA ~{r.matchedRescuer.etaMinutes}m
-                          </small>
-                        </div>
-                      ) : (
-                        <span style={{ color: 'var(--text-muted)' }}>Unmatched</span>
-                      )}
+                    <td data-label="Address">
+                      <div>{h.address}</div>
+                      {h.city && <small style={{ color: 'var(--text-muted)' }}>{h.city}, {h.state}</small>}
+                    </td>
+                    <td data-label="Contact & Hours">
+                      <div>{h.phoneVerified && h.phone ? h.phone : 'Phone not verified'}</div>
+                      <small style={{ color: h.hoursVerified ? '#2D6A4F' : 'var(--text-muted)' }}>
+                        {h.hoursVerified ? h.operatingHours : 'Hours not verified'}
+                      </small>
                     </td>
                     <td data-label="Status">
-                      <span className={`status-pill ${getRescuePillClass(r.status)}`}>{r.status}</span>
-                    </td>
-                    <td data-label="Update Status">
-                      <select
-                        className="admin-select"
-                        aria-label={`Change status for ${r.title}`}
-                        value={r.status}
-                        onChange={(e) => handleRescueStatusChange(r.id, e.target.value)}
-                      >
-                        {RESCUE_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-                      </select>
+                      <span className={`status-pill ${h.isActive === false ? 'rose' : 'mint'}`}>
+                        {h.isActive === false ? 'Deactivated' : 'Active'}
+                      </span>
                     </td>
                     <td data-label="Actions">
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                         <button
                           type="button"
-                          className="admin-icon-btn approve"
-                          title="Auto-match nearest rescuer"
-                          onClick={() => handleRematchRescuer(r.id)}
+                          className="admin-icon-btn"
+                          disabled={!isAdmin}
+                          onClick={() => openEditHelperDialog(h)}
                         >
-                          <Ambulance size={14} /> Match
+                          <Edit3 size={13} /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-icon-btn"
+                          disabled={!isAdmin}
+                          onClick={() => handleToggleHelperActive(h)}
+                        >
+                          <Power size={13} /> {h.isActive === false ? 'Activate' : 'Deactivate'}
                         </button>
                         <button
                           type="button"
                           className="admin-icon-btn danger"
-                          onClick={() => openConfirmDelete('rescue', r.id, r.title)}
+                          disabled={!isAdmin}
+                          onClick={() => openConfirmDelete('helper', h.id, h.name)}
                         >
-                          <Trash2 size={14} /> Delete
+                          <Trash2 size={13} /> Remove
                         </button>
                       </div>
                     </td>
@@ -656,7 +1051,7 @@ export default function AdminPage({ onDataChanged }) {
           </div>
         )}
 
-        {/* 2. ADOPTION APPLICATIONS TABLE */}
+        {/* 4. ADOPTION APPLICATIONS TABLE */}
         {activeTab === 'applications' && (
           <div className="admin-table-wrapper" tabIndex={0} role="region" aria-labelledby="apps-table-caption">
             <table className="admin-table">
@@ -724,7 +1119,7 @@ export default function AdminPage({ onDataChanged }) {
           </div>
         )}
 
-        {/* 3. ADOPTION PETS TABLE */}
+        {/* 5. ADOPTION PETS TABLE */}
         {activeTab === 'pets' && (
           <div className="admin-table-wrapper" tabIndex={0} role="region" aria-labelledby="pets-table-caption">
             <table className="admin-table">
@@ -788,7 +1183,7 @@ export default function AdminPage({ onDataChanged }) {
           </div>
         )}
 
-        {/* 4. VET CONSULTATIONS TABLE */}
+        {/* 6. VET CONSULTATIONS TABLE */}
         {activeTab === 'consultations' && (
           <div className="admin-table-wrapper" tabIndex={0} role="region" aria-labelledby="consult-table-caption">
             <table className="admin-table">
@@ -841,58 +1236,7 @@ export default function AdminPage({ onDataChanged }) {
           </div>
         )}
 
-        {/* 5. HELPERS & CLINICS TABLE */}
-        {activeTab === 'helpers' && (
-          <div className="admin-table-wrapper" tabIndex={0} role="region" aria-labelledby="helpers-table-caption">
-            <table className="admin-table">
-              <caption id="helpers-table-caption">Helpers, Clinics and Ambulances Table</caption>
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th>Address</th>
-                  <th>Phone</th>
-                  <th>Availability</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredHelpers.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
-                      No helpers match your search.
-                    </td>
-                  </tr>
-                ) : filteredHelpers.map((h) => (
-                  <tr key={h.id}>
-                    <th>{h.name}</th>
-                    <td data-label="Type">
-                      <span className="status-pill lilac">{h.type}</span>
-                    </td>
-                    <td data-label="Address">{h.address}</td>
-                    <td data-label="Phone">{h.phone}</td>
-                    <td data-label="Availability">
-                      <span className={`status-pill ${h.available247 ? 'mint' : 'amber'}`}>
-                        {h.available247 ? '24/7 Emergency' : 'Standard Hours'}
-                      </span>
-                    </td>
-                    <td data-label="Actions">
-                      <button
-                        type="button"
-                        className="admin-icon-btn danger"
-                        onClick={() => openConfirmDelete('helper', h.id, h.name)}
-                      >
-                        <Trash2 size={14} /> Remove
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* 6. USERS TABLE */}
+        {/* 7. USERS TABLE */}
         {activeTab === 'users' && (
           <div className="admin-table-wrapper" tabIndex={0} role="region" aria-labelledby="users-table-caption">
             <table className="admin-table">
@@ -932,6 +1276,7 @@ export default function AdminPage({ onDataChanged }) {
                         <button
                           type="button"
                           className="admin-icon-btn"
+                          disabled={!isAdmin}
                           onClick={() => handleRoleToggle(u)}
                         >
                           Make {u.role === 'admin' ? 'Member' : 'Admin'}
@@ -995,7 +1340,7 @@ export default function AdminPage({ onDataChanged }) {
                 className="admin-input"
                 value={petForm.breed}
                 onChange={(e) => setPetForm({ ...petForm, breed: e.target.value })}
-                placeholder="e.g. Golden Retriever"
+                placeholder="e.g. Indian Pariah / Indie"
               />
             </label>
             <label className="admin-field">
@@ -1107,10 +1452,12 @@ export default function AdminPage({ onDataChanged }) {
         </form>
       </dialog>
 
-      {/* Native <dialog>: Add Helper Modal */}
+      {/* Native <dialog>: Add / Edit Helper Modal */}
       <dialog ref={addHelperDialogRef} className="admin-dialog" aria-labelledby="add-helper-title">
         <div className="admin-dialog-header">
-          <h3 id="add-helper-title" style={{ margin: 0, fontSize: '1.4rem' }}>📍 Add Helper / Vet Clinic</h3>
+          <h3 id="add-helper-title" style={{ margin: 0, fontSize: '1.4rem' }}>
+            {editingHelperId ? '✏️ Edit Helper / Hospital' : '📍 Add Helper / Vet Facility'}
+          </h3>
           <button
             type="button"
             className="admin-icon-btn"
@@ -1120,7 +1467,7 @@ export default function AdminPage({ onDataChanged }) {
             <X size={16} />
           </button>
         </div>
-        <form className="admin-dialog-form" onSubmit={handleCreateHelper}>
+        <form className="admin-dialog-form" onSubmit={handleSaveHelper}>
           <div className="admin-form-row">
             <label className="admin-field">
               Facility / Helper Name *
@@ -1130,102 +1477,205 @@ export default function AdminPage({ onDataChanged }) {
                 className="admin-input"
                 value={helperForm.name}
                 onChange={(e) => setHelperForm({ ...helperForm, name: e.target.value })}
-                placeholder="e.g. Happy Paws Vet Clinic"
+                placeholder="e.g. Indiranagar Pet Hospital"
               />
             </label>
             <label className="admin-field">
-              Type *
+              Category *
               <select
                 className="admin-select"
                 value={helperForm.type}
                 onChange={(e) => setHelperForm({ ...helperForm, type: e.target.value })}
               >
-                <option value="Vet Clinic">Vet Clinic</option>
-                <option value="Rescue Ambulance">Rescue Ambulance</option>
-                <option value="Animal Shelter">Animal Shelter</option>
-                <option value="Volunteer Responder">Volunteer Responder</option>
+                <option value="Hospital">Hospital</option>
+                <option value="Clinic">Clinic</option>
+                <option value="Ambulance">Ambulance</option>
+                <option value="NGO">NGO</option>
+                <option value="Rescue">Rescue Organisation</option>
+                <option value="Volunteer">Volunteer</option>
               </select>
             </label>
           </div>
 
+          <div className="admin-form-row">
+            <label className="admin-field">
+              Organisation Name
+              <input
+                className="admin-input"
+                value={helperForm.organization}
+                onChange={(e) => setHelperForm({ ...helperForm, organization: e.target.value })}
+                placeholder="e.g. CUPA / Blue Cross"
+              />
+            </label>
+            <label className="admin-field">
+              City *
+              <input
+                required
+                className="admin-input"
+                value={helperForm.city}
+                onChange={(e) => setHelperForm({ ...helperForm, city: e.target.value })}
+                placeholder="e.g. Bengaluru"
+              />
+            </label>
+          </div>
+
           <label className="admin-field">
-            Address *
+            Full Street Address *
             <input
               required
               className="admin-input"
               value={helperForm.address}
               onChange={(e) => setHelperForm({ ...helperForm, address: e.target.value })}
-              placeholder="e.g. 245 Oak Street, Downtown"
+              placeholder="Complete verified street address in India"
             />
           </label>
 
-          <div className="admin-form-row">
-            <label className="admin-field">
-              Phone
-              <input
-                className="admin-input"
-                value={helperForm.phone}
-                onChange={(e) => setHelperForm({ ...helperForm, phone: e.target.value })}
-                placeholder="+1 (555) 234-5678"
-              />
-            </label>
-            <label className="admin-field">
-              Role / Specialty
-              <input
-                className="admin-input"
-                value={helperForm.role}
-                onChange={(e) => setHelperForm({ ...helperForm, role: e.target.value })}
-              />
-            </label>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="admin-icon-btn"
+              onClick={handleLookupHelperCoords}
+              disabled={lookingUpCoords}
+            >
+              <Search size={13} /> {lookingUpCoords ? 'Looking up...' : 'Lookup Coordinates from Address'}
+            </button>
           </div>
+
+          {lookupResults.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {lookupResults.slice(0, 3).map(res => (
+                <button
+                  key={res.placeId}
+                  type="button"
+                  onClick={() => {
+                    setHelperForm(prev => ({
+                      ...prev,
+                      lat: String(res.lat),
+                      lng: String(res.lng),
+                      city: prev.city || res.city,
+                      state: prev.state || res.state,
+                      pincode: prev.pincode || res.pincode
+                    }));
+                    setLookupResults([]);
+                  }}
+                  style={{ textAlign: 'left', padding: '6px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FAF6F0', fontSize: '0.78rem', cursor: 'pointer' }}
+                >
+                  📍 {res.displayName} ({res.lat.toFixed(4)}, {res.lng.toFixed(4)})
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="admin-form-row">
             <label className="admin-field">
-              Latitude
+              Latitude *
               <input
+                required
                 type="number"
                 step="any"
                 className="admin-input"
                 value={helperForm.lat}
                 onChange={(e) => setHelperForm({ ...helperForm, lat: e.target.value })}
+                placeholder="e.g. 12.9716"
               />
             </label>
             <label className="admin-field">
-              Longitude
+              Longitude *
               <input
+                required
                 type="number"
                 step="any"
                 className="admin-input"
                 value={helperForm.lng}
                 onChange={(e) => setHelperForm({ ...helperForm, lng: e.target.value })}
+                placeholder="e.g. 77.5946"
               />
             </label>
           </div>
 
-          <label className="admin-field">
-            Services (comma-separated)
-            <input
-              className="admin-input"
-              value={helperForm.services}
-              onChange={(e) => setHelperForm({ ...helperForm, services: e.target.value })}
-            />
-          </label>
+          <div className="admin-form-row">
+            <label className="admin-field">
+              Verified Phone
+              <input
+                className="admin-input"
+                value={helperForm.phone}
+                onChange={(e) => setHelperForm({ ...helperForm, phone: e.target.value })}
+                placeholder="+91 ..."
+              />
+            </label>
+            <label className="admin-field">
+              Official Website
+              <input
+                type="url"
+                className="admin-input"
+                value={helperForm.website}
+                onChange={(e) => setHelperForm({ ...helperForm, website: e.target.value })}
+                placeholder="https://..."
+              />
+            </label>
+          </div>
 
-          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', fontWeight: 700, cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={helperForm.available247}
-              onChange={(e) => setHelperForm({ ...helperForm, available247: e.target.checked })}
-            />
-            Available 24/7 for Emergency Rescue
-          </label>
+          <div className="admin-form-row">
+            <label className="admin-field">
+              Verified Operating Hours
+              <input
+                className="admin-input"
+                value={helperForm.operatingHours}
+                onChange={(e) => setHelperForm({ ...helperForm, operatingHours: e.target.value })}
+                placeholder="e.g. 9:00 AM – 8:00 PM"
+              />
+            </label>
+            <label className="admin-field">
+              Services (comma-separated)
+              <input
+                className="admin-input"
+                value={helperForm.services}
+                onChange={(e) => setHelperForm({ ...helperForm, services: e.target.value })}
+              />
+            </label>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '0.84rem', fontWeight: 700 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={helperForm.isVerified}
+                onChange={(e) => setHelperForm({ ...helperForm, isVerified: e.target.checked })}
+              />
+              Verified Organisation
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={helperForm.phoneVerified}
+                onChange={(e) => setHelperForm({ ...helperForm, phoneVerified: e.target.checked })}
+              />
+              Phone Verified
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={helperForm.hoursVerified}
+                onChange={(e) => setHelperForm({ ...helperForm, hoursVerified: e.target.checked })}
+              />
+              Hours Verified
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={helperForm.available247}
+                onChange={(e) => setHelperForm({ ...helperForm, available247: e.target.checked })}
+              />
+              Verified 24/7
+            </label>
+          </div>
 
           <div className="admin-dialog-actions">
             <button type="button" className="btn-pastel-outline" onClick={() => addHelperDialogRef.current?.close()}>
               Cancel
             </button>
             <button type="submit" className="btn-pastel-amber">
-              Add Helper
+              {editingHelperId ? 'Update Helper' : 'Save Helper'}
             </button>
           </div>
         </form>
@@ -1272,4 +1722,3 @@ export default function AdminPage({ onDataChanged }) {
     </div>
   );
 }
-

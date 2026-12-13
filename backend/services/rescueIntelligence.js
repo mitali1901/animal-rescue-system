@@ -1,27 +1,38 @@
 /**
  * Rescue Intelligence Service
  * 1. Emergency Priority Prediction System (symptom & severity scoring)
- * 2. Smart Rescuer Matching (Haversine nearest helper + ETA)
+ * 2. Intelligent Nearest Helper Matching (Haversine proximity + service suitability)
+ * 3. Standard Rescue Lifecycle Statuses
  */
 
-export function calculateDistanceKm(lat1, lon1, lat2, lon2) {
-  const R = 6371;
-  const dLat = (lat2 - lat1) * (Math.PI / 180);
-  const dLon = (lon2 - lon1) * (Math.PI / 180);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * (Math.PI / 180)) *
-      Math.cos(lat2 * (Math.PI / 180)) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Math.round(R * c * 10) / 10;
+import { calculateDistanceKm } from './geoService.js';
+
+export { calculateDistanceKm };
+
+export const RESCUE_STATUSES = [
+  'Reported',
+  'Assigned',
+  'Rescuer On The Way',
+  'Animal Rescued',
+  'Treatment In Progress',
+  'Resolved'
+];
+
+export function normalizeRescueStatus(status) {
+  if (!status) return 'Reported';
+  const map = {
+    'Helper Dispatched': 'Assigned',
+    Dispatched: 'Assigned',
+    'Under Vet Care': 'Treatment In Progress',
+    Recovered: 'Resolved'
+  };
+  return map[status] || status;
 }
 
 const SYMPTOM_RULES = [
   { label: 'Severe Bleeding', keywords: ['bleeding', 'blood', 'hemorrhage', 'gash'], weight: 32 },
   { label: 'Unconscious / Collapse', keywords: ['unconscious', 'collapsed', 'unresponsive', 'fainted', 'not moving'], weight: 35 },
-  { label: 'Hit by Vehicle / Trauma', keywords: ['hit by car', 'car', 'vehicle', 'accident', 'struck', 'run over', 'trauma'], weight: 30 },
+  { label: 'Hit by Vehicle / Trauma', keywords: ['hit by car', 'car', 'vehicle', 'accident', 'struck', 'run over', 'trauma', 'bike', 'road'], weight: 30 },
   { label: 'Breathing Distress', keywords: ['breathing', 'choking', 'gasping', 'suffocating', 'panting heavily'], weight: 30 },
   { label: 'Seizure / Poisoning', keywords: ['seizure', 'convulsion', 'poison', 'toxic', 'foaming', 'vomiting blood'], weight: 30 },
   { label: 'Fracture / Limping', keywords: ['fracture', 'broken', 'limping', 'leg', 'paw', 'bone', 'cannot walk'], weight: 20 },
@@ -69,48 +80,107 @@ export function predictEmergencyPriority({ title = '', description = '', animalT
   };
 }
 
-export function matchNearestRescuer(lat, lng, helpers = []) {
-  if (!helpers || helpers.length === 0) return null;
+function computeSuitability(helper, { severity = 'Medium', animalType = '', title = '', description = '' } = {}) {
+  let bonusPoints = 0;
+  const reasons = [];
+  const text = `${title} ${description} ${animalType}`.toLowerCase();
+  const servicesText = (helper.services || []).join(' ').toLowerCase();
+  const categories = (helper.categories || [helper.type]).map(c => String(c).toLowerCase());
 
-  const targetLat = Number.isFinite(parseFloat(lat)) ? parseFloat(lat) : 40.758;
-  const targetLng = Number.isFinite(parseFloat(lng)) ? parseFloat(lng) : -73.9855;
+  const isUrgent = ['critical', 'high'].includes((severity || '').toLowerCase());
 
-  let best = null;
-  let bestScore = Infinity;
-
-  for (const h of helpers) {
-    const hLat = parseFloat(h.lat);
-    const hLng = parseFloat(h.lng);
-    const dist = Number.isFinite(hLat) && Number.isFinite(hLng)
-      ? calculateDistanceKm(targetLat, targetLng, hLat, hLng)
-      : (h.distanceKm || 5);
-
-    // Slight preference for 24/7 emergency responders and ambulances
-    const availabilityBonus = h.available247 ? -0.4 : 0;
-    const rankScore = dist + availabilityBonus;
-
-    if (rankScore < bestScore) {
-      bestScore = rankScore;
-      const etaMinutes = Math.max(4, Math.round(dist * 3.2 + 3));
-      best = {
-        helperId: h.id,
-        name: h.name,
-        type: h.type,
-        phone: h.phone,
-        address: h.address,
-        lat: hLat,
-        lng: hLng,
-        distanceKm: dist,
-        etaMinutes,
-        available247: Boolean(h.available247)
-      };
-    }
+  if (isUrgent && (categories.includes('hospital') || categories.includes('ambulance') || categories.includes('rescue'))) {
+    bonusPoints += 18;
+    reasons.push('Emergency trauma / rescue capability');
+  } else if (categories.includes('hospital') || categories.includes('clinic')) {
+    bonusPoints += 10;
+    reasons.push('Veterinary medical facility');
   }
 
-  return best;
+  if (servicesText.includes('rescue') || servicesText.includes('ambulance') || servicesText.includes('trauma')) {
+    bonusPoints += 12;
+    reasons.push('Active rescue & trauma support');
+  }
+
+  if (/cow|cattle|buffalo|horse|donkey|large/.test(text) && servicesText.includes('large animal')) {
+    bonusPoints += 22;
+    reasons.push('Large animal rescue specialist');
+  }
+
+  if (helper.available247 && helper.hoursVerified) {
+    bonusPoints += 10;
+    reasons.push('Verified 24/7 emergency facility');
+  }
+
+  if (helper.isVerified) {
+    bonusPoints += 6;
+    reasons.push('Verified Indian animal organisation');
+  }
+
+  return {
+    suitabilityScore: Math.min(100, 50 + bonusPoints),
+    suitabilityReason: reasons.length > 0 ? reasons.join(' • ') : 'Nearby veterinary responder'
+  };
+}
+
+export function rankNearestHelpers(lat, lng, helpers = [], context = {}, limit = 5) {
+  const targetLat = parseFloat(lat);
+  const targetLng = parseFloat(lng);
+
+  if (!Number.isFinite(targetLat) || !Number.isFinite(targetLng) || !Array.isArray(helpers) || helpers.length === 0) {
+    return [];
+  }
+
+  const ranked = helpers
+    .filter(h => h && h.isActive !== false)
+    .map(h => {
+      const hLat = parseFloat(h.lat);
+      const hLng = parseFloat(h.lng);
+      if (!Number.isFinite(hLat) || !Number.isFinite(hLng)) return null;
+
+      const distanceKm = calculateDistanceKm(targetLat, targetLng, hLat, hLng);
+      if (distanceKm === null) return null;
+
+      const { suitabilityScore, suitabilityReason } = computeSuitability(h, context);
+      // Lower rankCost is better: distance in km minus modest suitability boost (max ~4 km equivalent)
+      const rankCost = distanceKm - (suitabilityScore - 50) * 0.08;
+      const etaMinutes = Math.max(5, Math.round(distanceKm * 3.0 + 4));
+
+      return {
+        helperId: h.id,
+        name: h.name,
+        organization: h.organization || '',
+        type: h.type,
+        categories: h.categories || [h.type],
+        phone: h.phoneVerified ? h.phone : '',
+        phoneVerified: Boolean(h.phoneVerified),
+        address: h.address,
+        website: h.website || '',
+        lat: hLat,
+        lng: hLng,
+        distanceKm,
+        etaMinutes,
+        available247: Boolean(h.available247),
+        isVerified: Boolean(h.isVerified),
+        suitabilityScore,
+        suitabilityReason,
+        confirmationStatus: 'Suggested (Pending Admin/Helper Confirmation)',
+        rankCost
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.rankCost - b.rankCost);
+
+  return ranked.slice(0, limit).map(({ rankCost, ...item }) => item);
+}
+
+export function matchNearestRescuer(lat, lng, helpers = [], context = {}) {
+  const ranked = rankNearestHelpers(lat, lng, helpers, context, 1);
+  return ranked.length > 0 ? ranked[0] : null;
 }
 
 export function enrichRescueCase(rescue, helpers = []) {
+  const normalizedStatus = normalizeRescueStatus(rescue.status);
   const prediction = rescue.priorityScore
     ? {
         priorityScore: rescue.priorityScore,
@@ -120,14 +190,21 @@ export function enrichRescueCase(rescue, helpers = []) {
       }
     : predictEmergencyPriority(rescue);
 
-  const matchedRescuer = rescue.matchedRescuer || matchNearestRescuer(rescue.lat, rescue.lng, helpers);
+  const hasValidCoords = Number.isFinite(parseFloat(rescue.lat)) && Number.isFinite(parseFloat(rescue.lng));
+  const suggestedHelpers = hasValidCoords
+    ? rankNearestHelpers(rescue.lat, rescue.lng, helpers, rescue, 4)
+    : [];
+
+  const matchedRescuer = rescue.assignedHelper || rescue.matchedRescuer || (suggestedHelpers[0] || null);
 
   return {
     ...rescue,
+    status: normalizedStatus,
     priorityScore: prediction.priorityScore,
     priorityLevel: prediction.priorityLevel,
     detectedSymptoms: prediction.detectedSymptoms,
     priorityReasoning: prediction.reasoning,
+    suggestedHelpers,
     matchedRescuer
   };
 }

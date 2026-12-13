@@ -1,28 +1,126 @@
-import React, { useState, useEffect } from 'react';
-import { X, ShieldAlert, MapPin, Send, Navigation, Upload, CheckCircle, AlertCircle, Zap, Ambulance } from 'lucide-react';
-import { submitRescueReport, predictRescuePriority } from '../api/client';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  X,
+  ShieldAlert,
+  MapPin,
+  Send,
+  Navigation,
+  Upload,
+  CheckCircle,
+  AlertCircle,
+  Zap,
+  Ambulance,
+  Search
+} from 'lucide-react';
+import {
+  submitRescueReport,
+  predictRescuePriority,
+  reverseGeocodeLocation,
+  searchIndianLocations
+} from '../api/client';
+
+const INITIAL_FORM = {
+  animalType: 'Dog',
+  breed: '',
+  title: '',
+  description: '',
+  locationName: '',
+  addressDetails: { area: '', city: '', state: '', pincode: '' },
+  lat: null,
+  lng: null,
+  locationConfirmed: false,
+  locationAccuracy: null,
+  severity: 'Medium',
+  reporterName: '',
+  reporterEmail: '',
+  contactPhone: '',
+  imageUrl: ''
+};
 
 export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
-  const [formData, setFormData] = useState({
-    animalType: 'Dog',
-    breed: '',
-    title: '',
-    description: '',
-    locationName: '',
-    lat: 40.758,
-    lng: -73.9855,
-    severity: 'Medium',
-    reporterName: '',
-    reporterEmail: '',
-    contactPhone: '',
-    imageUrl: ''
-  });
-  
+  const [formData, setFormData] = useState(INITIAL_FORM);
+  const [gpsStatus, setGpsStatus] = useState('idle'); // idle | detecting | detected | error
+  const [gpsMessage, setGpsMessage] = useState('');
+  const [manualQuery, setManualQuery] = useState('');
+  const [manualResults, setManualResults] = useState([]);
+  const [searchingLocation, setSearchingLocation] = useState(false);
+
   const [imagePreview, setImagePreview] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [successInfo, setSuccessInfo] = useState('');
   const [prediction, setPrediction] = useState(null);
+
+  const detectGps = useCallback(() => {
+    if (!navigator.geolocation) {
+      setGpsStatus('error');
+      setGpsMessage('Geolocation is not supported by your browser. Search your Indian city or locality below.');
+      return;
+    }
+
+    setGpsStatus('detecting');
+    setGpsMessage('Detecting your current GPS location...');
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        const accuracy = Math.round(pos.coords.accuracy || 0);
+
+        setFormData(prev => ({
+          ...prev,
+          lat,
+          lng,
+          locationAccuracy: accuracy,
+          locationConfirmed: true
+        }));
+        setGpsStatus('detected');
+        setGpsMessage(`GPS detected (${lat.toFixed(5)}, ${lng.toFixed(5)} • ±${accuracy} m). Resolving address...`);
+
+        try {
+          const geo = await reverseGeocodeLocation(lat, lng);
+          setFormData(prev => ({
+            ...prev,
+            lat,
+            lng,
+            locationAccuracy: accuracy,
+            locationName: geo.readableAddress || prev.locationName,
+            addressDetails: {
+              area: geo.area || '',
+              city: geo.city || '',
+              state: geo.state || '',
+              pincode: geo.pincode || ''
+            },
+            locationConfirmed: true
+          }));
+          setGpsMessage(`Detected: ${geo.readableAddress} (±${accuracy} m)`);
+        } catch {
+          setGpsMessage(`GPS coordinates ready (${lat.toFixed(5)}, ${lng.toFixed(5)}). Please add a nearby landmark.`);
+        }
+      },
+      (err) => {
+        setGpsStatus('error');
+        if (err.code === 1) {
+          setGpsMessage('Location permission denied. Search your city/locality below to set exact rescue coordinates.');
+        } else if (err.code === 3) {
+          setGpsMessage('Location request timed out. Retry GPS or search your city/locality below.');
+        } else {
+          setGpsMessage('GPS unavailable. Search your Indian city, area, or PIN code below.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  }, []);
+
+  // Automatically fetch user's current location when RescueModal opens
+  useEffect(() => {
+    if (isOpen) {
+      detectGps();
+    } else {
+      setManualResults([]);
+      setFormError('');
+    }
+  }, [isOpen, detectGps]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -46,24 +144,39 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
 
   if (!isOpen) return null;
 
-  const handleAutoLocate = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setFormData(prev => ({
-            ...prev,
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            locationName: prev.locationName || `GPS: ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`
-          }));
-          alert('GPS coordinates auto-detected!');
-        },
-        () => alert('Could not fetch location automatically. Please enter landmark manually.')
-      );
+  const handleManualSearch = async () => {
+    if (!manualQuery.trim() || manualQuery.trim().length < 2) return;
+    setSearchingLocation(true);
+    try {
+      const data = await searchIndianLocations(manualQuery.trim());
+      setManualResults(data.results || []);
+    } catch {
+      setManualResults([]);
+    } finally {
+      setSearchingLocation(false);
     }
   };
 
-  // Real File Upload Handler (converts to Base64 data URL)
+  const handlePickManualResult = (item) => {
+    setFormData(prev => ({
+      ...prev,
+      lat: item.lat,
+      lng: item.lng,
+      locationName: item.shortLabel || item.displayName,
+      addressDetails: {
+        area: item.area || '',
+        city: item.city || '',
+        state: item.state || '',
+        pincode: item.pincode || ''
+      },
+      locationAccuracy: null,
+      locationConfirmed: true
+    }));
+    setGpsStatus('detected');
+    setGpsMessage(`Location set: ${item.shortLabel || item.displayName}`);
+    setManualResults([]);
+  };
+
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -87,7 +200,17 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
     setSuccessInfo('');
 
     if (!formData.title.trim() || !formData.locationName.trim() || !formData.description.trim()) {
-      setFormError('Please fill in the title, location landmark, and injury description.');
+      setFormError('Please fill in the title, location address/landmark, and injury description.');
+      return;
+    }
+
+    if (!Number.isFinite(parseFloat(formData.lat)) || !Number.isFinite(parseFloat(formData.lng))) {
+      setFormError('GPS coordinates are missing. Click "Auto-Detect GPS" or search your Indian location below before submitting.');
+      return;
+    }
+
+    if (!formData.locationConfirmed) {
+      setFormError('Please confirm the detected rescue location checkbox before submitting.');
       return;
     }
 
@@ -101,10 +224,12 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
 
       const result = await submitRescueReport(payload);
       onReportSuccess(result.rescue);
-      
-      setSuccessInfo(`🌸 Report #${result.rescue.id} logged in Database & emailed to admin!`);
+
+      setSuccessInfo(`🌸 Report #${result.rescue.id} saved with GPS (${formData.lat.toFixed(4)}, ${formData.lng.toFixed(4)}) and sent to Admin Command Center!`);
       setTimeout(() => {
         setSuccessInfo('');
+        setFormData(INITIAL_FORM);
+        setImagePreview('');
         onClose();
       }, 2500);
     } catch (err) {
@@ -117,7 +242,6 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
   return (
     <div className="modal-overlay">
       <div className="modal-content">
-        
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -127,12 +251,13 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
             <div>
               <h3 style={{ fontSize: '1.4rem', margin: 0 }}>Report Injured Animal</h3>
               <p style={{ fontSize: '0.85rem', color: '#5C677D', margin: 0 }}>
-                Emergency stray rescue dispatch
+                Real-time GPS emergency stray rescue dispatch
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             style={{ border: 'none', background: '#FAF6F0', borderRadius: '50%', width: '36px', height: '36px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
           >
@@ -152,12 +277,11 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
         {successInfo ? (
           <div style={{ background: '#D8F3DC', color: '#1B4332', padding: '24px', borderRadius: '20px', textAlign: 'center', margin: '20px 0' }}>
             <CheckCircle size={48} color="#52B788" style={{ margin: '0 auto 12px auto' }} />
-            <h4 style={{ fontSize: '1.25rem', marginBottom: '6px' }}>Report Dispatched Successfully!</h4>
+            <h4 style={{ fontSize: '1.25rem', marginBottom: '6px' }}>Rescue Report Logged!</h4>
             <p style={{ fontSize: '0.92rem', margin: 0 }}>{successInfo}</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '0.85rem', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Animal Type *</label>
@@ -182,6 +306,7 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
                   onChange={e => setFormData({ ...formData, severity: e.target.value })}
                   style={{ width: '100%', padding: '10px', borderRadius: '12px', border: '1px solid #CCC' }}
                 >
+                  <option value="Critical">🚨 Critical (Life-threatening)</option>
                   <option value="High">🚨 High (Bleeding / Fracture)</option>
                   <option value="Medium">⚠️ Moderate (Limping / Weak)</option>
                   <option value="Low">💚 Low (Minor scratch / Sick)</option>
@@ -194,28 +319,87 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
               <input
                 type="text"
                 required
-                placeholder="e.g. Injured stray puppy limping near bus stop"
+                placeholder="e.g. Injured stray dog near metro gate"
                 value={formData.title}
                 onChange={e => setFormData({ ...formData, title: e.target.value })}
                 style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1px solid #CCC' }}
               />
             </div>
 
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <label style={{ fontSize: '0.85rem', fontWeight: 700 }}>Location Address / Landmark *</label>
-                <button type="button" onClick={handleAutoLocate} style={{ border: 'none', background: 'none', color: '#E07A5F', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Navigation size={12} /> Auto-Detect GPS
+            {/* GPS Detection & Confirmation Box */}
+            <div style={{ background: '#F8FAFC', border: '1.5px solid #BFDBFE', borderRadius: '16px', padding: '12px 14px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '8px' }}>
+                <label style={{ fontSize: '0.85rem', fontWeight: 800, color: '#1E3A8A', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <MapPin size={15} color="#2563EB" /> Rescue GPS Location *
+                </label>
+                <button
+                  type="button"
+                  onClick={detectGps}
+                  style={{ border: 'none', background: '#DBEAFE', color: '#1E40AF', fontWeight: 700, fontSize: '0.78rem', padding: '5px 10px', borderRadius: '999px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                >
+                  <Navigation size={12} /> {gpsStatus === 'detecting' ? 'Detecting...' : 'Re-detect GPS'}
                 </button>
               </div>
+
+              {gpsMessage && (
+                <div style={{ fontSize: '0.78rem', color: gpsStatus === 'error' ? '#9F1239' : '#1E40AF', marginBottom: '8px', fontWeight: 600 }}>
+                  {gpsMessage}
+                </div>
+              )}
+
               <input
                 type="text"
                 required
-                placeholder="e.g. Corner of 5th Ave & 42nd St near Bakery"
+                placeholder="Detected address or enter exact Indian landmark & city..."
                 value={formData.locationName}
                 onChange={e => setFormData({ ...formData, locationName: e.target.value })}
-                style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1px solid #CCC' }}
+                style={{ width: '100%', padding: '9px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', marginBottom: '8px', fontSize: '0.88rem' }}
               />
+
+              {/* Manual location lookup if GPS failed or user wants to adjust */}
+              <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
+                <input
+                  type="text"
+                  value={manualQuery}
+                  onChange={e => setManualQuery(e.target.value)}
+                  placeholder="Search Indian area / city / PIN code to set coordinates..."
+                  style={{ flex: 1, padding: '7px 10px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '0.82rem' }}
+                />
+                <button
+                  type="button"
+                  onClick={handleManualSearch}
+                  disabled={searchingLocation}
+                  style={{ border: 'none', background: '#E2E8F0', borderRadius: '10px', padding: '7px 12px', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                >
+                  <Search size={13} /> {searchingLocation ? '...' : 'Lookup'}
+                </button>
+              </div>
+
+              {manualResults.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '8px' }}>
+                  {manualResults.map(item => (
+                    <button
+                      key={item.placeId}
+                      type="button"
+                      onClick={() => handlePickManualResult(item)}
+                      style={{ textAlign: 'left', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '6px 10px', fontSize: '0.78rem', cursor: 'pointer' }}
+                    >
+                      📍 {item.displayName}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {Number.isFinite(parseFloat(formData.lat)) && Number.isFinite(parseFloat(formData.lng)) && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', fontWeight: 700, color: '#1B4332', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={formData.locationConfirmed}
+                    onChange={e => setFormData(prev => ({ ...prev, locationConfirmed: e.target.checked }))}
+                  />
+                  Confirm rescue location ({formData.lat.toFixed(5)}, {formData.lng.toFixed(5)})
+                </label>
+              )}
             </div>
 
             <div>
@@ -230,10 +414,9 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
               />
             </div>
 
-            {/* Photo Upload with Instant Preview */}
+            {/* Photo Upload */}
             <div>
               <label style={{ fontSize: '0.85rem', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Upload Animal Photo / Evidence</label>
-              
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '8px' }}>
                 <label style={{
                   background: '#FAF6F0',
@@ -249,12 +432,7 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
                   color: '#E07A5F'
                 }}>
                   <Upload size={16} /> Choose Photo File
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleFileUpload}
-                    style={{ display: 'none' }}
-                  />
+                  <input type="file" accept="image/*" onChange={handleFileUpload} style={{ display: 'none' }} />
                 </label>
                 <span style={{ fontSize: '0.8rem', color: '#8D99AE' }}>or paste image URL</span>
               </div>
@@ -273,9 +451,6 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
               {imagePreview && (
                 <div style={{ marginTop: '8px', position: 'relative', width: '110px', height: '75px', borderRadius: '10px', overflow: 'hidden', border: '2px solid #52B788' }}>
                   <img src={imagePreview} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  <div style={{ position: 'absolute', top: 2, right: 2, background: '#52B788', borderRadius: '50%', color: '#FFF', padding: '2px' }}>
-                    <CheckCircle size={12} />
-                  </div>
                 </div>
               )}
             </div>
@@ -285,7 +460,7 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
                 <label style={{ fontSize: '0.85rem', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Reporter Name</label>
                 <input
                   type="text"
-                  placeholder="e.g. Sarah J."
+                  placeholder="Your name"
                   value={formData.reporterName}
                   onChange={e => setFormData({ ...formData, reporterName: e.target.value })}
                   style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1px solid #CCC' }}
@@ -296,7 +471,7 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
                 <label style={{ fontSize: '0.85rem', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Reporter Contact Phone</label>
                 <input
                   type="tel"
-                  placeholder="+1 (555) 000-0000"
+                  placeholder="+91 98XXXXXXXX"
                   value={formData.contactPhone}
                   onChange={e => setFormData({ ...formData, contactPhone: e.target.value })}
                   style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1px solid #CCC' }}
@@ -304,7 +479,7 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
               </div>
             </div>
 
-            {/* Live Emergency Priority Prediction & Smart Rescuer Match Preview */}
+            {/* Live Emergency Priority Prediction & Suggested Nearest Helpers */}
             {prediction && (
               <div style={{
                 background: prediction.priorityLevel === 'Critical' ? '#FFF0F3' : '#FAF6F0',
@@ -331,21 +506,18 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
                     {prediction.priorityLevel} ({prediction.priorityScore}/100)
                   </span>
                 </div>
-                {prediction.detectedSymptoms?.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {prediction.detectedSymptoms.map(sym => (
-                      <span key={sym} style={{ background: '#FFFFFF', padding: '2px 8px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 700, border: '1px solid #FFE5D9' }}>
-                        {sym}
-                      </span>
+
+                {prediction.suggestedHelpers?.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#1B4332', fontWeight: 800 }}>
+                      <Ambulance size={15} color="#52B788" />
+                      <span>Suggested Nearest Helpers (Pending Admin/Helper Confirmation):</span>
+                    </div>
+                    {prediction.suggestedHelpers.slice(0, 2).map(sh => (
+                      <div key={sh.helperId} style={{ fontSize: '0.78rem', color: '#2B2D42', background: '#FFFFFF', padding: '5px 8px', borderRadius: '8px', border: '1px solid #D8F3DC' }}>
+                        <strong>{sh.name}</strong> • {sh.distanceKm} km away • {sh.suitabilityReason}
+                      </div>
                     ))}
-                  </div>
-                )}
-                {prediction.matchedRescuer && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#1B4332', fontWeight: 700 }}>
-                    <Ambulance size={15} color="#52B788" />
-                    <span>
-                      Nearest Match: {prediction.matchedRescuer.name} ({prediction.matchedRescuer.distanceKm} km • ETA ~{prediction.matchedRescuer.etaMinutes} min)
-                    </span>
                   </div>
                 )}
               </div>
@@ -360,10 +532,8 @@ export default function RescueModal({ isOpen, onClose, onReportSuccess }) {
                 <span>{submitting ? 'Saving & Notifying...' : 'Submit Rescue Report'}</span>
               </button>
             </div>
-
           </form>
         )}
-
       </div>
     </div>
   );

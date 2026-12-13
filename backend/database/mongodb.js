@@ -6,8 +6,22 @@ import {
   AdoptionApplication,
   ConsultationRequest,
   PetCareGuide,
-  Helper
+  Helper,
+  Hospital,
+  RescueTracking
 } from './models.js';
+
+function normalizeGeoDoc(item) {
+  const lat = parseFloat(item.lat);
+  const lng = parseFloat(item.lng);
+  const hasValid = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+  return {
+    ...item,
+    location: hasValid
+      ? { type: 'Point', coordinates: [lng, lat] }
+      : { type: 'Point', coordinates: [0, 0] }
+  };
+}
 
 let isMongoConnected = false;
 let mongoConnectionError = null;
@@ -70,6 +84,15 @@ export async function connectMongoDB() {
     mongoConnectionError = null;
     const dbName = mongoose.connection.name;
     console.log(`✅ MongoDB Connected Successfully! [Database: ${dbName}]`);
+
+    // Ensure 2dsphere geospatial indexes exist
+    Promise.all([
+      Helper.createIndexes(),
+      Hospital.createIndexes(),
+      Rescue.createIndexes(),
+      RescueTracking.createIndexes()
+    ]).catch(idxErr => console.warn('MongoDB index warning:', idxErr.message));
+
     return true;
   } catch (err) {
     isMongoConnected = false;
@@ -102,7 +125,7 @@ export async function syncDataToMongo(data) {
 
     if (data.rescues && data.rescues.length > 0) {
       for (const r of data.rescues) {
-        await Rescue.findOneAndUpdate({ id: r.id }, r, { upsert: true });
+        await Rescue.findOneAndUpdate({ id: r.id }, normalizeGeoDoc(r), { upsert: true });
       }
     }
 
@@ -131,8 +154,21 @@ export async function syncDataToMongo(data) {
     }
 
     if (data.helpers && data.helpers.length > 0) {
+      await Helper.deleteMany({ id: { $in: ['hlp-1', 'hlp-2', 'hlp-3', 'hlp-4', 'hlp-5'] } });
       for (const h of data.helpers) {
-        await Helper.findOneAndUpdate({ id: h.id }, h, { upsert: true });
+        await Helper.findOneAndUpdate({ id: h.id }, normalizeGeoDoc(h), { upsert: true });
+      }
+    }
+
+    if (data.hospitals && data.hospitals.length > 0) {
+      for (const hosp of data.hospitals) {
+        await Hospital.findOneAndUpdate({ id: hosp.id }, normalizeGeoDoc(hosp), { upsert: true });
+      }
+    }
+
+    if (data.rescueTracking && data.rescueTracking.length > 0) {
+      for (const t of data.rescueTracking) {
+        await RescueTracking.findOneAndUpdate({ id: t.id }, normalizeGeoDoc(t), { upsert: true });
       }
     }
   } catch (syncErr) {

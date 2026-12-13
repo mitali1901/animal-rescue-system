@@ -1,77 +1,31 @@
 import fs from 'fs';
 import path from 'path';
+import bcrypt from 'bcryptjs';
 import { fileURLToPath } from 'url';
 import { syncDataToMongo } from './mongodb.js';
+import { INDIAN_VERIFIED_HELPERS } from './seedIndianHelpers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_FILE = path.join(__dirname, 'data.json');
 
+function withGeoPoint(item) {
+  const lat = parseFloat(item.lat);
+  const lng = parseFloat(item.lng);
+  const hasValidCoords = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+  return {
+    ...item,
+    location: hasValidCoords
+      ? { type: 'Point', coordinates: [lng, lat] }
+      : { type: 'Point', coordinates: [0, 0] }
+  };
+}
+
+const SEEDED_INDIAN_HELPERS = INDIAN_VERIFIED_HELPERS.map(withGeoPoint);
+
 const INITIAL_DATA = {
-  rescues: [
-    {
-      id: 'res-101',
-      animalType: 'Dog',
-      breed: 'Stray Labrador Mix',
-      title: 'Injured Dog near Central Park',
-      description: 'Limping left hind paw, appears hungry and dehydrated. Gentle disposition.',
-      locationName: 'Corner of 5th Ave & 42nd St',
-      lat: 40.758,
-      lng: -73.9855,
-      severity: 'Medium',
-      status: 'Under Vet Care',
-      reportedAt: '2026-08-28T14:30:00Z',
-      reporterName: 'Sarah Jenkins',
-      contactPhone: '+1 (555) 234-5678',
-      imageUrl: 'https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80',
-      timeline: [
-        { status: 'Reported', time: '14:30', note: 'Rescue report logged by Sarah' },
-        { status: 'Helper Dispatched', time: '14:45', note: 'Volunteer Alex assigned with ambulance' },
-        { status: 'Under Vet Care', time: '15:30', note: 'Arrived at Care Vet Clinic. X-ray completed.' }
-      ]
-    },
-    {
-      id: 'res-102',
-      animalType: 'Cat',
-      breed: 'Tabby Kitten',
-      title: 'Trapped Kitten in Storm Drain',
-      description: 'Small kitten mewing loudly inside drainage pipe. Needs ladder and rescue tool.',
-      locationName: 'Oak Street Substation',
-      lat: 40.762,
-      lng: -73.978,
-      severity: 'High',
-      status: 'Helper Dispatched',
-      reportedAt: '2026-08-29T00:15:00Z',
-      reporterName: 'David Miller',
-      contactPhone: '+1 (555) 876-5432',
-      imageUrl: 'https://images.unsplash.com/photo-1574158622682-e40e69881006?auto=format&fit=crop&w=600&q=80',
-      timeline: [
-        { status: 'Reported', time: '00:15', note: 'Emergency SOS alert received' },
-        { status: 'Helper Dispatched', time: '00:25', note: 'Rescue Team Bravo en route' }
-      ]
-    },
-    {
-      id: 'res-103',
-      animalType: 'Bird',
-      breed: 'Pigeon',
-      title: 'Bird with Injured Wing',
-      description: 'Found unable to fly on balcony. Wing wrapped temporarily.',
-      locationName: 'Pine Ave Apartments',
-      lat: 40.751,
-      lng: -73.991,
-      severity: 'Low',
-      status: 'Recovered',
-      reportedAt: '2026-08-27T09:00:00Z',
-      reporterName: 'Elena Rostova',
-      contactPhone: '+1 (555) 345-6789',
-      imageUrl: 'https://images.unsplash.com/photo-1552728089-57bdde30beb3?auto=format&fit=crop&w=600&q=80',
-      timeline: [
-        { status: 'Reported', time: '09:00', note: 'Reported by Elena' },
-        { status: 'Under Vet Care', time: '10:30', note: 'Splint applied at Avian Care Center' },
-        { status: 'Recovered', time: '18:00', note: 'Successfully healed and released back to nature!' }
-      ]
-    }
-  ],
+  rescues: [],
+  rescueTracking: [],
   adoptions: [
     {
       id: 'pet-1',
@@ -333,78 +287,8 @@ const INITIAL_DATA = {
       warningSign: 'Unresponsive body temperature or refusal to suckle for > 8 hours.'
     }
   ],
-  helpers: [
-    {
-      id: 'hlp-1',
-      name: 'Dr. Emily Watson (Vet Clinic)',
-      role: 'Emergency Vet Clinic',
-      type: 'Clinic',
-      address: '142 Healing Way, Downtown',
-      phone: '+1 (555) 999-1122',
-      rating: 4.9,
-      available247: true,
-      lat: 40.759,
-      lng: -73.982,
-      services: ['Surgery', 'Emergency Care', 'X-Ray', 'Vaccination'],
-      distanceKm: 0.4
-    },
-    {
-      id: 'hlp-2',
-      name: 'Paws Rescue Ambulance Unit #3',
-      role: 'Mobile Emergency Rescue',
-      type: 'Ambulance',
-      address: 'Patrolling Midtown District',
-      phone: '+1 (555) 888-3344',
-      rating: 5.0,
-      available247: true,
-      lat: 40.755,
-      lng: -73.988,
-      services: ['Animal Capture', 'Trauma First Aid', 'Transport'],
-      distanceKm: 0.7
-    },
-    {
-      id: 'hlp-3',
-      name: 'Alex Rivera (Volunteer Responder)',
-      role: 'Certified Wildlife & Animal Handler',
-      type: 'Volunteer',
-      address: 'Eastside District',
-      phone: '+1 (555) 777-5566',
-      rating: 4.8,
-      available247: false,
-      lat: 40.764,
-      lng: -73.973,
-      services: ['Cat/Dog Trapping', 'Foster Care', 'Bird Rescue'],
-      distanceKm: 1.2
-    },
-    {
-      id: 'hlp-4',
-      name: 'St. Francis Animal Hospital',
-      role: '24/7 Pet Hospital & ICU',
-      type: 'Hospital',
-      address: '88 Riverbed Road',
-      phone: '+1 (555) 444-2211',
-      rating: 4.9,
-      available247: true,
-      lat: 40.748,
-      lng: -73.995,
-      services: ['24/7 ICU', 'Blood Bank', 'Orthopedic Surgery'],
-      distanceKm: 1.8
-    },
-    {
-      id: 'hlp-5',
-      name: 'Samantha Green (Pet Care Specialist)',
-      role: 'Pet Healthcare & Home Remedies Helper',
-      type: 'Consultant',
-      address: 'Greenwood Neighborhood',
-      phone: '+1 (555) 333-6677',
-      rating: 4.7,
-      available247: false,
-      lat: 40.768,
-      lng: -73.980,
-      services: ['Home Pet Care', 'Wound Bandaging', 'Diet Advice'],
-      distanceKm: 1.5
-    }
-  ],
+  helpers: SEEDED_INDIAN_HELPERS,
+  hospitals: SEEDED_INDIAN_HELPERS.filter(h => (h.categories || []).includes('Hospital')),
   adoptionApplications: [
     {
       id: 'app-seed-1',
@@ -448,17 +332,39 @@ const INITIAL_DATA = {
   ]
 };
 
-// Ensure data file exists and incorporates seed structures
+const NY_DUMMY_HELPER_IDS = new Set(['hlp-1', 'hlp-2', 'hlp-3', 'hlp-4', 'hlp-5']);
+const NY_DUMMY_RESCUE_IDS = new Set(['res-101', 'res-102', 'res-103']);
+
+function isLegacyNyDefaultCoords(lat, lng) {
+  return Math.abs(Number(lat) - 40.758) < 0.02 && Math.abs(Number(lng) - (-73.9855)) < 0.02;
+}
+
+// Ensure data file exists and incorporates verified Indian helper & tracking structures
 export function initDb() {
   if (!fs.existsSync(DATA_FILE)) {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(INITIAL_DATA, null, 2), 'utf-8');
-    console.log('Database initialized with default seed data.');
+    const adminPass = process.env.ADMIN_SEED_PASSWORD || 'Admin@PawsCare2026';
+    const seed = {
+      ...INITIAL_DATA,
+      users: [
+        {
+          id: 'user-admin-seed',
+          fullName: 'PawsCare Operations Admin',
+          email: (process.env.ADMIN_EMAIL || 'admin@pawsrescue.org').toLowerCase(),
+          password: bcrypt.hashSync(adminPass, 10),
+          role: 'admin',
+          isVerified: true,
+          createdAt: new Date().toISOString()
+        }
+      ]
+    };
+    fs.writeFileSync(DATA_FILE, JSON.stringify(seed, null, 2), 'utf-8');
+    console.log('Database initialized with verified Indian animal healthcare data.');
   } else {
-    // Migrate existing DB if adoptionApplications or consultationRequests are missing
     try {
       const raw = fs.readFileSync(DATA_FILE, 'utf-8');
       const data = JSON.parse(raw);
       let updated = false;
+
       if (!data.adoptionApplications) {
         data.adoptionApplications = INITIAL_DATA.adoptionApplications;
         updated = true;
@@ -467,6 +373,82 @@ export function initDb() {
         data.consultationRequests = INITIAL_DATA.consultationRequests;
         updated = true;
       }
+      if (!Array.isArray(data.rescueTracking)) {
+        data.rescueTracking = [];
+        updated = true;
+      }
+
+      // Migrate out fictional New York helpers and ensure verified Indian helpers are present
+      const existingHelpers = Array.isArray(data.helpers) ? data.helpers : [];
+      const customNonNyHelpers = existingHelpers
+        .filter(h => !NY_DUMMY_HELPER_IDS.has(h.id) && !isLegacyNyDefaultCoords(h.lat, h.lng))
+        .filter(h => !SEEDED_INDIAN_HELPERS.some(s => s.id === h.id))
+        .map(withGeoPoint);
+
+      const hasAllSeeded = SEEDED_INDIAN_HELPERS.every(s => existingHelpers.some(h => h.id === s.id));
+      const hasLegacyNyHelpers = existingHelpers.some(h => NY_DUMMY_HELPER_IDS.has(h.id) || isLegacyNyDefaultCoords(h.lat, h.lng));
+
+      if (hasLegacyNyHelpers || !hasAllSeeded) {
+        const preservedSeedEdits = existingHelpers.filter(h => SEEDED_INDIAN_HELPERS.some(s => s.id === h.id));
+        const mergedSeed = SEEDED_INDIAN_HELPERS.map(seedHelper => {
+          const existing = preservedSeedEdits.find(e => e.id === seedHelper.id);
+          return existing ? withGeoPoint({ ...seedHelper, ...existing }) : seedHelper;
+        });
+        data.helpers = [...mergedSeed, ...customNonNyHelpers];
+        data.hospitals = data.helpers.filter(h => (h.categories || []).includes('Hospital') || h.type === 'Hospital');
+        updated = true;
+      }
+
+      if (!Array.isArray(data.hospitals)) {
+        data.hospitals = (data.helpers || []).filter(h => (h.categories || []).includes('Hospital') || h.type === 'Hospital');
+        updated = true;
+      }
+
+      // Remove fictional New York seed rescues (res-101..103) and clear invalid NY defaults from rescues
+      const existingRescues = Array.isArray(data.rescues) ? data.rescues : [];
+      const cleanedRescues = existingRescues
+        .filter(r => !NY_DUMMY_RESCUE_IDS.has(r.id))
+        .map(r => {
+          if (isLegacyNyDefaultCoords(r.lat, r.lng)) {
+            return {
+              ...r,
+              lat: null,
+              lng: null,
+              location: { type: 'Point', coordinates: [0, 0] },
+              matchedRescuer: null
+            };
+          }
+          return withGeoPoint(r);
+        });
+
+      if (cleanedRescues.length !== existingRescues.length || existingRescues.some(r => isLegacyNyDefaultCoords(r.lat, r.lng))) {
+        data.rescues = cleanedRescues;
+        updated = true;
+      }
+
+      // Ensure at least one admin user exists so admin helper management can be tested
+      if (!Array.isArray(data.users)) data.users = [];
+      const hasAdmin = data.users.some(u => u.role === 'admin');
+      if (!hasAdmin) {
+        const adminEmail = (process.env.ADMIN_EMAIL || 'admin@pawsrescue.org').toLowerCase();
+        const existingAdminEmailUser = data.users.find(u => u.email?.toLowerCase() === adminEmail);
+        if (existingAdminEmailUser) {
+          existingAdminEmailUser.role = 'admin';
+        } else {
+          const adminPass = process.env.ADMIN_SEED_PASSWORD || 'Admin@PawsCare2026';
+          data.users.push({
+            id: 'user-admin-seed',
+            fullName: 'PawsCare Operations Admin',
+            email: adminEmail,
+            password: bcrypt.hashSync(adminPass, 10),
+            role: 'admin',
+            isVerified: true,
+            createdAt: new Date().toISOString()
+          });
+        }
+        updated = true;
+      }
+
       if (updated) {
         fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
       }
