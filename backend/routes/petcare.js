@@ -7,7 +7,9 @@ const router = express.Router();
 router.get('/guides', (req, res) => {
   const db = readDb();
   const { query, category } = req.query;
-  let guides = db.petCareGuides || [];
+  let guides = (db.petCareGuides || []).filter(
+    g => (g.category || '').toLowerCase() !== 'orphan care'
+  );
 
   if (query) {
     const q = query.toLowerCase();

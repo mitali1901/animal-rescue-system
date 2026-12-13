@@ -1,3 +1,4 @@
+
 import mongoose from 'mongoose';
 import {
   User,
@@ -148,6 +149,7 @@ export async function syncDataToMongo(data) {
     }
 
     if (data.petCareGuides && data.petCareGuides.length > 0) {
+      await PetCareGuide.deleteMany({ $or: [{ category: 'Orphan Care' }, { id: 'guide-4' }] });
       for (const g of data.petCareGuides) {
         await PetCareGuide.findOneAndUpdate({ id: g.id }, g, { upsert: true });
       }

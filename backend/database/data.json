@@ -472,7 +472,8 @@
       "symptoms": [
         "Limping",
         "Bleeding paw",
-        "Crying on step"
+        "Crying on step",
+        "Cut paw pad"
       ],
       "steps": [
         "Muzzle gently if in pain to prevent accidental biting.",
@@ -482,6 +483,145 @@
         "Contact a vet immediately if wound is deep or bleeding persists."
       ],
       "warningSign": "Severe swelling, bone visibility, or continuous bleeding over 10 minutes."
+    },
+    {
+      "id": "guide-5",
+      "title": "Minor Burns & Hot Pavement Paw Blisters",
+      "category": "First Aid",
+      "targetAnimal": "Dog / Cat",
+      "symptoms": [
+        "Blistered paw pads",
+        "Licking paws excessively",
+        "Redness",
+        "Sensitive walking"
+      ],
+      "steps": [
+        "Move your pet onto cool grass or indoors onto a clean soft mat.",
+        "Cool the affected paw or skin gently with cool (not ice-cold) running water for 10 minutes.",
+        "Do NOT pop blisters or apply butter, toothpaste, or human ointments.",
+        "Protect the paw with a clean breathable cotton sock or loose sterile dressing.",
+        "Prevent licking with an e-collar and schedule a veterinary check for pain relief."
+      ],
+      "warningSign": "Deep peeling skin, charred tissue, or signs of severe pain or infection."
+    },
+    {
+      "id": "guide-6",
+      "title": "Safe Tick Removal & Bite Site Care",
+      "category": "First Aid",
+      "targetAnimal": "All Animals",
+      "symptoms": [
+        "Attached tick",
+        "Localized skin bump",
+        "Scratching one spot"
+      ],
+      "steps": [
+        "Part the fur gently and grasp the tick as close to the skin as possible using fine-tipped tweezers or a tick hook.",
+        "Pull upward with steady, even pressure—do NOT twist, crush, or burn the tick.",
+        "Clean the bite site and your hands thoroughly with mild antiseptic or soap and water.",
+        "Dispose of the tick in rubbing alcohol inside a sealed container.",
+        "Monitor the area for redness over the next 2 weeks."
+      ],
+      "warningSign": "Fever, lethargy, loss of appetite, or pale gums (signs of tick fever)."
+    },
+    {
+      "id": "guide-7",
+      "title": "First Aid for Injured Wing or Shock in Birds",
+      "category": "First Aid",
+      "targetAnimal": "Bird",
+      "symptoms": [
+        "Drooping wing",
+        "Unable to fly",
+        "Fluffed feathers",
+        "Heavy breathing"
+      ],
+      "steps": [
+        "Place the bird gently in a dark, quiet, ventilated cardboard box lined with a soft towel.",
+        "Keep the box warm and away from pets, bright lights, and loud noises to reduce shock.",
+        "Do NOT force food or water into the beak of a shocked or injured bird.",
+        "Avoid pulling feathers or attempting to set bones yourself.",
+        "Transport promptly to an avian veterinarian or local wildlife rescue centre."
+      ],
+      "warningSign": "Open fracture, active bleeding, or unresponsiveness."
+    },
+    {
+      "id": "guide-14",
+      "title": "Stopping Nosebleeds & Facial Trauma Care",
+      "category": "First Aid",
+      "targetAnimal": "Dog / Cat",
+      "symptoms": [
+        "Bleeding nostrils",
+        "Sneezing blood",
+        "Swollen muzzle",
+        "Facial bump"
+      ],
+      "steps": [
+        "Keep the animal calm and still—excitement raises blood pressure and worsens bleeding.",
+        "Apply a clean cold compress wrapped in a soft cloth gently over the bridge of the nose for 5–10 minutes.",
+        "Keep the head slightly elevated or level so blood does not pool down the throat.",
+        "Do NOT pack tissue or cotton deep inside the nostrils.",
+        "Have a veterinarian check for foreign objects, clotting issues, or nasal fractures."
+      ],
+      "warningSign": "Bleeding lasting longer than 15 minutes, pale gums, or labored breathing."
+    },
+    {
+      "id": "guide-15",
+      "title": "Bee, Wasp & Insect Sting Swelling Relief",
+      "category": "First Aid",
+      "targetAnimal": "Dog / Cat",
+      "symptoms": [
+        "Sudden pawing at face",
+        "Swollen muzzle",
+        "Localized welt",
+        "Yelping outdoors"
+      ],
+      "steps": [
+        "Inspect the muzzle, paws, and mouth gently for a visible stinger.",
+        "Scrape a stinger sideways off the skin using a flat card edge—avoid squeezing any venom sac with tweezers.",
+        "Apply a cool damp cloth or wrapped ice pack to the swollen spot for 5–10 minutes.",
+        "Keep the pet quiet and monitor breathing closely for the next 2 hours.",
+        "Ask a veterinarian before giving any antihistamine—never give human painkillers."
+      ],
+      "warningSign": "Facial hives spreading rapidly, vomiting, weakness, or noisy/difficult breathing (anaphylaxis)."
+    },
+    {
+      "id": "guide-16",
+      "title": "Stabilizing Suspected Limb Sprains & Strains",
+      "category": "First Aid",
+      "targetAnimal": "Dog / Cat",
+      "symptoms": [
+        "Sudden limping",
+        "Favoring one leg",
+        "Tender joint",
+        "Reluctance to jump"
+      ],
+      "steps": [
+        "Restrict movement immediately—keep the pet in a quiet crate or small room and use a short leash for bathroom breaks.",
+        "Apply a cloth-wrapped cool pack gently on the tender joint for 10 minutes to reduce swelling.",
+        "Do NOT force-stretch the leg or give human anti-inflammatory pills (ibuprofen/paracetamol are toxic to pets).",
+        "Support heavy dogs with a towel sling under the belly or chest when walking.",
+        "Arrange a veterinary exam if weight-bearing does not improve within 24 hours."
+      ],
+      "warningSign": "Leg held completely off the ground, abnormal angle, bone grating, or swelling."
+    },
+    {
+      "id": "guide-17",
+      "title": "Cleaning Dog & Cat Bite or Scratch Wounds",
+      "category": "First Aid",
+      "targetAnimal": "Dog / Cat",
+      "symptoms": [
+        "Puncture mark",
+        "Matted bloody fur",
+        "Swollen bite area",
+        "Wincing on touch"
+      ],
+      "steps": [
+        "Carefully clip or part hair around the puncture so dirt does not trap inside the wound.",
+        "Flush thoroughly with sterile saline or lukewarm clean water for several minutes.",
+        "Pat dry with clean gauze and prevent licking with an e-collar.",
+        "Do NOT seal deep puncture wounds with thick creams or tight tape, as bite bacteria cause abscesses.",
+        "Visit a veterinarian within 12–24 hours for proper antibiotics and rabies booster check."
+      ],
+      "warningSign": "Pus drainage, foul odor, warm painful lump, fever, or bite from an unknown stray."
     },
     {
       "id": "guide-2",
@@ -504,6 +644,145 @@
       "warningSign": "Vomiting, collapse, or loss of consciousness."
     },
     {
+      "id": "guide-8",
+      "title": "Suspected Poisoning or Toxic Food Ingestion",
+      "category": "Emergency",
+      "targetAnimal": "Dog / Cat",
+      "symptoms": [
+        "Sudden vomiting",
+        "Chocolate/grape/onion eaten",
+        "Tremors",
+        "Foaming mouth"
+      ],
+      "steps": [
+        "Remove any remaining toxic substance or packaging immediately so no more is swallowed.",
+        "Take a photo of the packaging, plant, or food label to show the veterinarian.",
+        "Do NOT induce vomiting unless specifically instructed by a veterinarian.",
+        "Rinse the mouth gently with water only if your pet is fully alert and swallowing normally.",
+        "Rush to the nearest emergency veterinary hospital immediately."
+      ],
+      "warningSign": "Seizures, difficulty breathing, collapse, or ingestion of rat poison, xylitol, or human medicines."
+    },
+    {
+      "id": "guide-9",
+      "title": "Choking & Airway Obstruction Response",
+      "category": "Emergency",
+      "targetAnimal": "Dog / Cat",
+      "symptoms": [
+        "Pawing at mouth",
+        "Gagging silently",
+        "Blue/pale gums",
+        "Panic"
+      ],
+      "steps": [
+        "Stay calm and gently open the mouth to look for a visible object—only sweep it out if clearly reachable.",
+        "Do NOT push an object deeper into the throat with blind fingers.",
+        "For small pets, hold firmly against your chest head-down and give 4–5 gentle back blows between shoulder blades.",
+        "For larger dogs, perform careful upward abdominal thrusts just behind the ribcage.",
+        "Even after clearing the object, have a vet check for throat swelling or injury."
+      ],
+      "warningSign": "Loss of consciousness, blue tongue/gums, or inability to breathe."
+    },
+    {
+      "id": "guide-10",
+      "title": "Seizures & Convulsions Emergency Protocol",
+      "category": "Emergency",
+      "targetAnimal": "Dog / Cat",
+      "symptoms": [
+        "Uncontrolled shaking",
+        "Paddling legs",
+        "Stiff body",
+        "Temporary disorientation"
+      ],
+      "steps": [
+        "Clear away furniture, stairs, and hard objects so the pet cannot hurt itself.",
+        "Do NOT put your hands near the mouth or try to hold the tongue.",
+        "Dim the lights, turn off loud sounds, and time the seizure on your phone.",
+        "Keep the pet cool with gentle airflow after convulsions stop, as body temperature can spike.",
+        "Contact an emergency veterinarian right away, especially for a first-time seizure."
+      ],
+      "warningSign": "Seizure lasting over 3 minutes, repeated seizures back-to-back, or non-recovery."
+    },
+    {
+      "id": "guide-18",
+      "title": "Road Accident & Internal Bleeding Shock Care",
+      "category": "Emergency",
+      "targetAnimal": "All Animals",
+      "symptoms": [
+        "Hit by vehicle",
+        "Pale white gums",
+        "Cold paws",
+        "Rapid shallow breathing"
+      ],
+      "steps": [
+        "Approach cautiously—an injured animal may bite out of fear; use a thick blanket to gently wrap or lift.",
+        "Slide the animal flat onto a rigid board, cardboard, or sturdy blanket stretcher to keep the spine aligned.",
+        "Apply direct clean gauze pressure to any active external bleeding without twisting limbs.",
+        "Cover lightly with a clean sheet to conserve body heat and prevent shock.",
+        "Transport immediately to the nearest 24/7 emergency veterinary hospital."
+      ],
+      "warningSign": "White/gray gums, distended belly, unresponsiveness, or coughing blood."
+    },
+    {
+      "id": "guide-19",
+      "title": "Bloat (GDV) & Severe Abdominal Swelling Alert",
+      "category": "Emergency",
+      "targetAnimal": "Dog",
+      "symptoms": [
+        "Swollen tight belly",
+        "Unproductive retching",
+        "Restlessness",
+        "Heavy drooling"
+      ],
+      "steps": [
+        "Treat unproductive gagging with a tight, drum-like belly as a life-threatening emergency.",
+        "Do NOT give water, food, or anti-gas tablets.",
+        "Keep the dog calm and avoid pressing hard on the abdomen.",
+        "Call the nearest emergency veterinary clinic while heading straight there so surgery prep can start."
+      ],
+      "warningSign": "Sudden collapse, pale gums, rapid heart rate, and repeated failed attempts to vomit."
+    },
+    {
+      "id": "guide-20",
+      "title": "Snakebite or Venomous Bite Emergency Steps",
+      "category": "Emergency",
+      "targetAnimal": "All Animals",
+      "symptoms": [
+        "Two puncture marks",
+        "Rapid limb swelling",
+        "Sudden weakness",
+        "Excessive salivation"
+      ],
+      "steps": [
+        "Move the animal safely away from the snake or brush—do NOT attempt to catch or kill the snake.",
+        "Keep the bitten animal completely still; carry small pets so venom does not spread faster through muscle movement.",
+        "Remove tight collars or harnesses near the head/neck before swelling increases.",
+        "Do NOT cut the wound, apply a tight tourniquet, or try to suck out venom.",
+        "Rush immediately to an emergency veterinary hospital equipped with antivenom."
+      ],
+      "warningSign": "Swelling around face/throat, paralysis, bleeding gums, or collapse."
+    },
+    {
+      "id": "guide-21",
+      "title": "Hypothermia & Cold Exposure Warming Protocol",
+      "category": "Emergency",
+      "targetAnimal": "All Animals",
+      "symptoms": [
+        "Violent shivering",
+        "Ice-cold ears/paws",
+        "Slow breathing",
+        "Extreme drowsiness"
+      ],
+      "steps": [
+        "Bring the animal immediately into a warm, draft-free indoor room.",
+        "Dry wet fur thoroughly using warm dry towels.",
+        "Wrap in pre-warmed blankets and place towel-wrapped warm (not hot) water bottles near the chest and belly.",
+        "Offer lukewarm water or honey-water rubbed gently on gums ONLY if conscious and able to swallow.",
+        "Seek veterinary care to monitor core temperature and prevent organ shock."
+      ],
+      "warningSign": "Shivering stops suddenly, stiff muscles, fixed pupils, or unconsciousness."
+    },
+    {
       "id": "guide-3",
       "title": "Treating Mild Eye Irritation / Discharge",
       "category": "General Remedy",
@@ -511,7 +790,8 @@
       "symptoms": [
         "Squinting",
         "Watery eye discharge",
-        "Red eyelid"
+        "Red eyelid",
+        "Dust irritation"
       ],
       "steps": [
         "Clean surrounding fur gently with a warm, damp cotton ball (use separate ball for each eye).",
@@ -522,22 +802,138 @@
       "warningSign": "Cloudy cornea, eye held completely shut, or visible scratches."
     },
     {
-      "id": "guide-4",
-      "title": "Kitten Feeding & Hypothermia Prevention",
-      "category": "Orphan Care",
-      "targetAnimal": "Cat (Kitten)",
+      "id": "guide-11",
+      "title": "Soothing Mild Upset Stomach & Loose Stools",
+      "category": "General Remedy",
+      "targetAnimal": "Dog / Cat",
       "symptoms": [
-        "Cold body",
-        "Constant crying",
-        "Weak suckling"
+        "Mild diarrhea",
+        "Gurgling stomach",
+        "Skipped one meal",
+        "Soft stool"
       ],
       "steps": [
-        "Warm the kitten FIRST before attempting to feed. Use warm water bottle wrapped in towel.",
-        "Feed ONLY specialized Kitten Milk Replacer (KMR) using a kitten nursing bottle or syringe.",
-        "NEVER feed cow’s milk as it causes fatal diarrhea in young kittens.",
-        "Stimulate urination/defecation after feeding using warm damp cotton pad on genital area."
+        "Ensure constant access to fresh, clean drinking water in small frequent bowls.",
+        "Rest the stomach briefly (4–6 hours for adult dogs only; never fast puppies, kittens, or small pets).",
+        "Offer a small bland meal such as plain boiled rice with plain boiled boneless chicken.",
+        "Avoid dairy, spicy scraps, oily human food, and sudden treat changes.",
+        "Gradually transition back to regular food over 2–3 days once stools firm up."
       ],
-      "warningSign": "Unresponsive body temperature or refusal to suckle for > 8 hours."
+      "warningSign": "Bloody stool, repeated vomiting, extreme lethargy, or diarrhea lasting over 24 hours."
+    },
+    {
+      "id": "guide-12",
+      "title": "Calming Itchy Skin, Allergies & Flea Irritation",
+      "category": "General Remedy",
+      "targetAnimal": "Dog / Cat",
+      "symptoms": [
+        "Constant scratching",
+        "Red itchy belly",
+        "Chewing paws",
+        "Flaky coat"
+      ],
+      "steps": [
+        "Wipe paws and belly with a clean damp cloth after outdoor walks to remove pollen and dust.",
+        "Give a gentle lukewarm bath with a vet-approved oatmeal or hypoallergenic pet shampoo.",
+        "Check fur base near the tail and neck for fleas or flea dirt using a fine comb.",
+        "Keep bedding washed in mild unscented detergent and dried in sunlight.",
+        "Book a vet check for safe parasite prevention or allergy relief."
+      ],
+      "warningSign": "Raw oozing hot spots, hair loss patches, foul skin odor, or facial swelling."
+    },
+    {
+      "id": "guide-13",
+      "title": "Gentle Outer Ear Cleaning & Odor Prevention",
+      "category": "General Remedy",
+      "targetAnimal": "Dog / Cat",
+      "symptoms": [
+        "Head shaking",
+        "Mild ear wax",
+        "Scratching ears",
+        "Slight ear odor"
+      ],
+      "steps": [
+        "Inspect the outer ear flap for redness, swelling, or trapped grass seeds before cleaning.",
+        "Use ONLY a veterinary ear-cleaning solution applied onto a soft cotton pad or gauze.",
+        "Gently wipe only the visible outer folds of the ear canal.",
+        "NEVER insert cotton swabs (Q-tips) deep into the ear canal.",
+        "Dry the outer ear gently with clean soft tissue afterward."
+      ],
+      "warningSign": "Dark coffee-ground debris, thick pus, head tilt, or yelping when the ear is touched."
+    },
+    {
+      "id": "guide-22",
+      "title": "Relieving Hairballs & Mild Constipation in Cats",
+      "category": "General Remedy",
+      "targetAnimal": "Cat",
+      "symptoms": [
+        "Dry hacking",
+        "Straining in litter box",
+        "Small hard stools",
+        "Grooming fur clumps"
+      ],
+      "steps": [
+        "Brush your cat daily with a soft grooming brush to remove loose shedding fur before it is swallowed.",
+        "Encourage hydration using a pet water fountain or adding a spoon of warm water to wet food.",
+        "Offer a vet-approved hairball gel or a small teaspoon of plain unsweetened pumpkin puree (if accepted).",
+        "Keep the litter box spotless and easily accessible to prevent stool holding."
+      ],
+      "warningSign": "Straining without passing stool for > 24 hours, repeated vomiting, or crying in the litter box."
+    },
+    {
+      "id": "guide-23",
+      "title": "Dry Cracked Nose & Paw Pad Moisturizing Care",
+      "category": "General Remedy",
+      "targetAnimal": "Dog",
+      "symptoms": [
+        "Rough cracked paw pads",
+        "Dry flaky nose",
+        "Mild chapping after walks"
+      ],
+      "steps": [
+        "Wipe paws clean with lukewarm water after walks on dusty roads or salted/treated floors.",
+        "Pat paws and nose gently dry with a soft towel.",
+        "Apply a thin layer of pet-safe paw balm, coconut oil, or shea butter—avoid zinc oxide or medicated human creams.",
+        "Distract your dog for 5–10 minutes with a chew or meal so the balm absorbs before licking."
+      ],
+      "warningSign": "Deep bleeding fissures, crusted sores, or oozing cracks on the nose or paws."
+    },
+    {
+      "id": "guide-24",
+      "title": "Mild Kennel Cough & Throat Soothing Care",
+      "category": "General Remedy",
+      "targetAnimal": "Dog",
+      "symptoms": [
+        "Dry honking cough",
+        "Throat clearing",
+        "Mild gagging after excitement"
+      ],
+      "steps": [
+        "Switch from a neck collar to a chest harness during walks so there is zero pressure on the windpipe.",
+        "Run a cool-mist humidifier or sit with your dog in a steamy bathroom for 10 minutes to soothe airways.",
+        "Offer lukewarm water and moistened kibble or soft food that slides down easily.",
+        "Isolate from other dogs and rest indoors until cleared by a veterinarian."
+      ],
+      "warningSign": "Thick green nasal discharge, fever, refusal to eat, or heavy chest breathing."
+    },
+    {
+      "id": "guide-25",
+      "title": "Managing Stress, Fireworks Anxiety & Motion Sickness",
+      "category": "General Remedy",
+      "targetAnimal": "Dog / Cat",
+      "symptoms": [
+        "Trembling during thunder",
+        "Pacing",
+        "Car drooling",
+        "Hiding under bed"
+      ],
+      "steps": [
+        "Create a quiet, cozy den away from windows with curtains drawn and calming background white noise or soft music.",
+        "Provide familiar-scented bedding and interactive lick mats or puzzle toys.",
+        "For car travel, withhold heavy meals 2–3 hours prior and keep the car well ventilated.",
+        "Never punish fearful behavior—stay calm and let your pet choose their safe resting spot."
+      ],
+      "warningSign": "Self-injury trying to escape, prolonged refusal to eat, or panic episodes."
     }
   ],
   "helpers": [

@@ -19,13 +19,16 @@ export default function PetCareModule({ guides }) {
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
 
-  const categories = ['All', 'First Aid', 'Emergency', 'General Remedy', 'Orphan Care'];
+  const categories = ['All', 'First Aid', 'Emergency', 'General Remedy'];
 
-  const filteredGuides = guides.filter(g => {
+  const filteredGuides = (guides || []).filter(g => {
+    if ((g.category || '').toLowerCase() === 'orphan care') return false;
     const matchCat = categoryFilter === 'All' || g.category.toLowerCase() === categoryFilter.toLowerCase();
-    const matchQuery = !searchQuery ||
-      g.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      g.symptoms.some(s => s.toLowerCase().includes(searchQuery.toLowerCase()));
+    const q = searchQuery.trim().toLowerCase();
+    const matchQuery = !q ||
+      g.title.toLowerCase().includes(q) ||
+      (g.targetAnimal || '').toLowerCase().includes(q) ||
+      (g.symptoms || []).some(s => s.toLowerCase().includes(q));
     return matchCat && matchQuery;
   });
 
@@ -195,8 +198,17 @@ export default function PetCareModule({ guides }) {
         </div>
 
         {/* Pet Care Guides Grid */}
+        <div style={{ marginBottom: '14px', fontSize: '0.86rem', fontWeight: 700, color: '#5C677D' }}>
+          Showing {filteredGuides.length} {categoryFilter === 'All' ? 'home care & first-aid' : categoryFilter} guides
+        </div>
         <div className="grid-cards">
-          {filteredGuides.map(guide => (
+          {filteredGuides.length === 0 ? (
+            <div className="card-pastel" style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '36px' }}>
+              <p style={{ margin: 0, fontWeight: 700, color: '#5C677D' }}>
+                No guides match "{searchQuery}". Try another symptom or select "All".
+              </p>
+            </div>
+          ) : filteredGuides.map(guide => (
             <div key={guide.id} className="card-pastel" style={{ background: '#FFFFFF' }}>
               
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
