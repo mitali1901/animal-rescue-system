@@ -4,6 +4,29 @@ import { sendAdoptionRequestEmail } from '../services/emailService.js';
 
 const router = express.Router();
 
+// GET /api/adopt — List all pets for adoption (with optional ?species & ?urgency filters)
+router.get('/', (req, res) => {
+  const db = readDb();
+  const { species, urgency } = req.query;
+  let pets = db.adoptions || [];
+
+  if (species && species !== 'All') {
+    pets = pets.filter(p => p.species.toLowerCase() === species.toLowerCase());
+  }
+
+  if (urgency === 'urgent') {
+    pets = pets.filter(p => p.urgency === 'Urgent Foster');
+  }
+
+  res.json(pets);
+});
+
+// GET /api/adopt/applications — List all saved adoption applications
+router.get('/applications', (req, res) => {
+  const db = readDb();
+  res.json(db.adoptionApplications || []);
+});
+
 // POST /api/adopt — Submit Adoption Application & send Nodemailer email notification
 router.post('/', async (req, res) => {
   const {

@@ -27,7 +27,8 @@ import {
   reverseGeocodeLocation,
   searchIndianLocations,
   dispatchHelperSignal,
-  recordLiveTrackingPoint
+  recordLiveTrackingPoint,
+  updateRescueLocation
 } from '../api/client';
 import './HelperMapModule.css';
 
@@ -417,6 +418,15 @@ export default function HelperMapModule() {
             address: addressInfo?.readableAddress || '',
             rescueId: selectedRescueId || ''
           }).catch(() => {});
+
+          if (selectedRescueId) {
+            updateRescueLocation(selectedRescueId, {
+              lat: latitude,
+              lng: longitude,
+              accuracy: Math.round(accuracy || 0),
+              locationName: addressInfo?.readableAddress || undefined
+            }).catch(() => {});
+          }
         }
       },
       (err) => {

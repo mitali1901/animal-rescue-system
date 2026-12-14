@@ -183,13 +183,17 @@ export async function fetchAdoptionPets(species = 'All', urgency = '') {
   const query = new URLSearchParams();
   if (species && species !== 'All') query.append('species', species);
   if (urgency) query.append('urgency', urgency);
-  const res = await fetch(`${API_BASE}/adoption?${query.toString()}`);
+  const res = await fetch(`${API_BASE}/adopt?${query.toString()}`, {
+    headers: getAuthHeaders()
+  });
   if (!res.ok) throw new Error('Failed to fetch adoption pets');
   return res.json();
 }
 
 export async function fetchAdoptionApplications() {
-  const res = await fetch(`${API_BASE}/adoption/applications`);
+  const res = await fetch(`${API_BASE}/adopt/applications`, {
+    headers: getAuthHeaders()
+  });
   if (!res.ok) throw new Error('Failed to fetch adoption applications');
   return res.json();
 }
@@ -197,7 +201,7 @@ export async function fetchAdoptionApplications() {
 export async function submitAdoptionApplication(data) {
   const res = await fetch(`${API_BASE}/adopt`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(data)
   });
   const json = await res.json();
@@ -217,7 +221,9 @@ export async function fetchPetCareGuides(searchQuery = '', category = 'All') {
 }
 
 export async function fetchConsultationRequests() {
-  const res = await fetch(`${API_BASE}/petcare/consultations`);
+  const res = await fetch(`${API_BASE}/petcare/consultations`, {
+    headers: getAuthHeaders()
+  });
   if (!res.ok) throw new Error('Failed to fetch consultation requests');
   return res.json();
 }
@@ -225,7 +231,7 @@ export async function fetchConsultationRequests() {
 export async function submitConsultationRequest(data) {
   const res = await fetch(`${API_BASE}/petcare/consult`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(data)
   });
   if (!res.ok) throw new Error('Failed to submit consultation request');

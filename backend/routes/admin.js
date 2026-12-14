@@ -1,11 +1,15 @@
 import express from 'express';
 import { readDb, writeDb } from '../database/db.js';
 import { getMongoStatus } from '../database/mongodb.js';
+import { Rescue, AdoptionPet, Helper } from '../database/models.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { calculateDistanceKm } from '../services/geoService.js';
 import { enrichRescueCase } from '../services/rescueIntelligence.js';
 
 const router = express.Router();
+
+// Protect all /api/admin/* endpoints with JWT auth + admin role verification
+router.use(requireAuth, requireAdmin);
 
 // GET /api/admin/overview — Aggregated stats + full collections for Admin Dashboard
 router.get('/overview', (req, res) => {
@@ -171,7 +175,7 @@ router.patch('/dispatches/:id/status', requireAuth, requireAdmin, (req, res) => 
 });
 
 // DELETE /api/admin/rescues/:id — Remove a rescue case
-router.delete('/rescues/:id', requireAuth, requireAdmin, (req, res) => {
+router.delete('/rescues/:id', requireAuth, requireAdmin, async (req, res) => {
   const db = readDb();
   const initialLen = (db.rescues || []).length;
   db.rescues = (db.rescues || []).filter(r => r.id !== req.params.id);
@@ -181,6 +185,9 @@ router.delete('/rescues/:id', requireAuth, requireAdmin, (req, res) => {
   }
 
   writeDb(db);
+  if (getMongoStatus().connected) {
+    await Rescue.deleteOne({ id: req.params.id }).catch(() => {});
+  }
   res.json({ message: 'Rescue case deleted successfully' });
 });
 
@@ -232,7 +239,7 @@ router.post('/pets', (req, res) => {
 });
 
 // DELETE /api/admin/pets/:id — Remove a pet listing
-router.delete('/pets/:id', (req, res) => {
+router.delete('/pets/:id', async (req, res) => {
   const db = readDb();
   const initialLen = (db.adoptions || []).length;
   db.adoptions = (db.adoptions || []).filter(p => p.id !== req.params.id);
@@ -242,6 +249,9 @@ router.delete('/pets/:id', (req, res) => {
   }
 
   writeDb(db);
+  if (getMongoStatus().connected) {
+    await AdoptionPet.deleteOne({ id: req.params.id }).catch(() => {});
+  }
   res.json({ message: 'Pet listing removed successfully' });
 });
 
@@ -448,7 +458,7 @@ router.patch('/helpers/:id/status', requireAuth, requireAdmin, (req, res) => {
 });
 
 // DELETE /api/admin/helpers/:id — Remove a helper (Admin only)
-router.delete('/helpers/:id', requireAuth, requireAdmin, (req, res) => {
+router.delete('/helpers/:id', requireAuth, requireAdmin, async (req, res) => {
   const db = readDb();
   const initialLen = (db.helpers || []).length;
   db.helpers = (db.helpers || []).filter(h => h.id !== req.params.id);
@@ -459,6 +469,9 @@ router.delete('/helpers/:id', requireAuth, requireAdmin, (req, res) => {
 
   db.hospitals = db.helpers.filter(h => (h.categories || []).includes('Hospital') || h.type === 'Hospital');
   writeDb(db);
+  if (getMongoStatus().connected) {
+    await Helper.deleteOne({ id: req.params.id }).catch(() => {});
+  }
   res.json({ message: 'Helper removed successfully' });
 });
 

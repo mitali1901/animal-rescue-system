@@ -37,6 +37,9 @@ Important Guidelines:
 
 Always be compassionate, clear, supportive, and prioritize animal safety above all.`;
 
+export const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+export const ACTIVE_GEMINI_MODEL = GEMINI_MODELS[0];
+
 /**
  * Generate a veterinary chat response using Gemini API
  * @param {string} userMessage - Latest user query
@@ -75,7 +78,7 @@ export async function generateVeterinaryChatResponse(userMessage, history = []) 
     parts: [{ text: userMessage }]
   });
 
-  const modelsToTry = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview'];
+  const modelsToTry = GEMINI_MODELS;
   let lastError = null;
 
   for (const model of modelsToTry) {

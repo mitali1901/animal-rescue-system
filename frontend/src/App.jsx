@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import { AuthProvider } from './context/AuthContext';
@@ -9,14 +9,14 @@ import Footer from './components/Footer';
 import RescueModal from './components/RescueModal';
 import AdoptionModal from './components/AdoptionModal';
 
-import LoginPage from './pages/LoginPage';
-import HomePage from './pages/HomePage';
-import CureAnimalsPage from './pages/CureAnimalsPage';
-import RescuePage from './pages/RescuePage';
-import AdoptionPage from './pages/AdoptionPage';
-import PetCarePage from './pages/PetCarePage';
-import HelperMapPage from './pages/HelperMapPage';
-import AdminPage from './pages/AdminPage';
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const HomePage = lazy(() => import('./pages/HomePage'));
+const CureAnimalsPage = lazy(() => import('./pages/CureAnimalsPage'));
+const RescuePage = lazy(() => import('./pages/RescuePage'));
+const AdoptionPage = lazy(() => import('./pages/AdoptionPage'));
+const PetCarePage = lazy(() => import('./pages/PetCarePage'));
+const HelperMapPage = lazy(() => import('./pages/HelperMapPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
 
 import {
   fetchRescues,
@@ -71,6 +71,13 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <Suspense
+          fallback={
+            <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, color: '#7A3B2E' }}>
+              🐾 Loading PawsCare...
+            </div>
+          }
+        >
         <Routes>
           
           {/* Public Auth Gateway */}
@@ -162,11 +169,11 @@ export default function App() {
             }
           />
 
-          {/* Protected Admin Command Center */}
+          {/* Protected Admin Command Center (Admin role required) */}
           <Route
             path="/admin"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute adminOnly>
                 <MainAppLayout onOpenRescueModal={() => setIsRescueModalOpen(true)}>
                   <AdminPage onDataChanged={loadData} />
                 </MainAppLayout>
@@ -178,6 +185,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
 
         </Routes>
+        </Suspense>
 
         {/* Rescue & Adoption Modals */}
         <RescueModal

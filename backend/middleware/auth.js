@@ -1,10 +1,16 @@
 import jwt from 'jsonwebtoken';
 import { readDb } from '../database/db.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'pawscare_production_super_secret_jwt_key_2026';
+function getJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('FATAL: JWT_SECRET environment variable is missing.');
+  }
+  return secret;
+}
 
 function resolveUserFromToken(token) {
-  const decoded = jwt.verify(token, JWT_SECRET);
+  const decoded = jwt.verify(token, getJwtSecret());
   const db = readDb();
   const user = (db.users || []).find(
     u => u.id === decoded.id || (decoded.email && u.email?.toLowerCase() === decoded.email.toLowerCase())

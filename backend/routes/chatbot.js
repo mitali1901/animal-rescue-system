@@ -1,5 +1,5 @@
 import express from 'express';
-import { generateVeterinaryChatResponse } from '../services/geminiService.js';
+import { generateVeterinaryChatResponse, ACTIVE_GEMINI_MODEL } from '../services/geminiService.js';
 
 const router = express.Router();
 
@@ -40,7 +40,7 @@ router.get('/status', (req, res) => {
   res.json({
     status: 'ok',
     isConfigured,
-    model: 'gemini-2.5-flash'
+    model: ACTIVE_GEMINI_MODEL
   });
 });
 

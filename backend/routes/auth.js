@@ -10,7 +10,14 @@ import {
 } from '../services/emailService.js';
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'pawscare_production_super_secret_jwt_key_2026';
+
+function getJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('FATAL: JWT_SECRET environment variable is missing.');
+  }
+  return secret;
+}
 
 // In-memory store for pending OTP registrations
 // Structure: email -> { fullName, hashedPassword, otp, expiresAt, attempts, lastSentAt }
@@ -102,9 +109,12 @@ router.post('/signup-request', async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `Verification code generated! (Dev mode: ${otp})`,
+      message:
+        process.env.NODE_ENV !== 'production'
+          ? `Verification code generated! (Dev mode: ${otp})`
+          : 'Verification code generated!',
       email: normalizedEmail,
-      devOtp: otp
+      ...(process.env.NODE_ENV !== 'production' ? { devOtp: otp } : {})
     });
   }
 });
@@ -175,7 +185,7 @@ router.post('/verify-otp', async (req, res) => {
   // Generate JWT token
   const token = jwt.sign(
     { id: newUser.id, email: newUser.email, fullName: newUser.fullName, role: newUser.role },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: '7d' }
   );
 
@@ -245,8 +255,11 @@ router.post('/resend-otp', async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `Fresh verification code generated! (Dev mode: ${newOtp})`,
-      devOtp: newOtp
+      message:
+        process.env.NODE_ENV !== 'production'
+          ? `Fresh verification code generated! (Dev mode: ${newOtp})`
+          : 'Fresh verification code generated!',
+      ...(process.env.NODE_ENV !== 'production' ? { devOtp: newOtp } : {})
     });
   }
 });
@@ -290,7 +303,7 @@ router.post('/login', async (req, res) => {
   // 3. Generate JWT Token:
   const token = jwt.sign(
     { id: user.id, email: user.email, fullName: user.fullName, role: user.role || 'member' },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: '7d' }
   );
 
@@ -327,7 +340,7 @@ router.get('/me', (req, res) => {
 
   const token = authHeader.split(' ')[1];
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, getJwtSecret());
     const db = readDb();
     const user = (db.users || []).find(u => u.id === decoded.id || u.email === decoded.email);
 

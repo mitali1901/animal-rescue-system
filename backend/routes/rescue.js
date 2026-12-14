@@ -235,7 +235,7 @@ router.put('/:id/status', requireAuth, requireAdmin, (req, res) => {
 });
 
 // PUT /api/rescue/:id/location — Live GPS coordinate update & re-match ETA
-router.put('/:id/location', optionalAuth, (req, res) => {
+router.put('/:id/location', requireAuth, (req, res) => {
   const db = readDb();
   const { lat, lng, locationName, accuracy } = req.body;
   const caseItem = (db.rescues || []).find(r => r.id === req.params.id);
@@ -266,7 +266,7 @@ router.put('/:id/location', optionalAuth, (req, res) => {
 });
 
 // POST /api/rescue/:id/rematch — Re-run Intelligent Helper Matching for a rescue case
-router.post('/:id/rematch', (req, res) => {
+router.post('/:id/rematch', requireAuth, (req, res) => {
   const db = readDb();
   const caseItem = (db.rescues || []).find(r => r.id === req.params.id);
 

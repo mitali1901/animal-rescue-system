@@ -265,30 +265,32 @@ export default function Navbar({ onOpenRescueModal }) {
             )}
           </NavLink>
 
-          {/* Admin Command Center */}
-          <NavLink
-            to="/admin"
-            style={({ isActive }) => ({
-              textDecoration: 'none',
-              background: isActive ? 'linear-gradient(135deg, #E8DEF8 0%, #D8B4F8 100%)' : 'transparent',
-              color: isActive ? '#3B1C54' : '#5C677D',
-              padding: '8px 14px',
-              borderRadius: '30px',
-              fontWeight: isActive ? 700 : 600,
-              fontSize: '0.9rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              transition: 'all 0.2s ease'
-            })}
-          >
-            {({ isActive }) => (
-              <>
-                <ShieldCheck size={16} color={isActive ? '#3B1C54' : '#9D4EDD'} />
-                <span>Admin</span>
-              </>
-            )}
-          </NavLink>
+          {/* Admin Command Center (visible only to admin role) */}
+          {user?.role === 'admin' && (
+            <NavLink
+              to="/admin"
+              style={({ isActive }) => ({
+                textDecoration: 'none',
+                background: isActive ? 'linear-gradient(135deg, #E8DEF8 0%, #D8B4F8 100%)' : 'transparent',
+                color: isActive ? '#3B1C54' : '#5C677D',
+                padding: '8px 14px',
+                borderRadius: '30px',
+                fontWeight: isActive ? 700 : 600,
+                fontSize: '0.9rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                transition: 'all 0.2s ease'
+              })}
+            >
+              {({ isActive }) => (
+                <>
+                  <ShieldCheck size={16} color={isActive ? '#3B1C54' : '#9D4EDD'} />
+                  <span>Admin</span>
+                </>
+              )}
+            </NavLink>
+          )}
 
         </nav>
 

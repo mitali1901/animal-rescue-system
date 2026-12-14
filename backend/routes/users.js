@@ -1,52 +1,55 @@
 import express from 'express';
 import { readDb, writeDb } from '../database/db.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// GET user profile by UID
-router.get('/profile/:uid', (req, res) => {
+function formatUserProfile(user) {
+  return {
+    id: user.id,
+    name: user.fullName || user.name || '',
+    email: user.email,
+    role: user.role || 'member',
+    createdAt: user.createdAt || null
+  };
+}
+
+// GET /api/users/me — Current authenticated user's profile
+router.get('/me', requireAuth, (req, res) => {
+  res.json({ success: true, user: formatUserProfile(req.user) });
+});
+
+// GET /api/users/profile/:id — User profile by JWT user ID (self or admin)
+router.get('/profile/:id', requireAuth, (req, res) => {
+  if (req.user.id !== req.params.id && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Not authorized to view this user profile' });
+  }
   const db = readDb();
-  const user = (db.users || []).find(u => u.uid === req.params.uid);
+  const user = (db.users || []).find(u => u.id === req.params.id);
   if (!user) {
     return res.status(404).json({ error: 'User profile not found' });
   }
-  res.json(user);
+  res.json(formatUserProfile(user));
 });
 
-// POST save / update user profile after Firebase Signup or Google Login (No phone number)
-router.post('/profile', (req, res) => {
+// PUT /api/users/profile — Update authenticated user's display name
+router.put('/profile', requireAuth, (req, res) => {
   const db = readDb();
-  const { uid, email, fullName, authProvider, photoURL, emailVerified } = req.body;
-
-  if (!uid || !email) {
-    return res.status(400).json({ error: 'UID and email are required' });
+  const name = (req.body.name || req.body.fullName || '').trim();
+  if (!name) {
+    return res.status(400).json({ error: 'Name is required' });
   }
 
-  if (!db.users) {
-    db.users = [];
+  const user = (db.users || []).find(u => u.id === req.user.id);
+  if (!user) {
+    return res.status(404).json({ error: 'User account not found' });
   }
 
-  const existingIndex = db.users.findIndex(u => u.uid === uid || u.email.toLowerCase() === email.toLowerCase());
-
-  const userProfile = {
-    uid,
-    email: email.toLowerCase(),
-    fullName: fullName || email.split('@')[0],
-    photoURL: photoURL || '',
-    authProvider: authProvider || 'password',
-    emailVerified: emailVerified !== undefined ? emailVerified : (authProvider === 'google'),
-    updatedAt: new Date().toISOString()
-  };
-
-  if (existingIndex >= 0) {
-    db.users[existingIndex] = { ...db.users[existingIndex], ...userProfile };
-  } else {
-    userProfile.createdAt = new Date().toISOString();
-    db.users.push(userProfile);
-  }
-
+  user.fullName = name;
+  user.updatedAt = new Date().toISOString();
   writeDb(db);
-  res.status(200).json({ message: 'User profile stored successfully', profile: userProfile });
+
+  res.json({ message: 'User profile updated successfully', user: formatUserProfile(user) });
 });
 
 export default router;
