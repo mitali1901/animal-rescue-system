@@ -1,4 +1,5 @@
-const API_BASE = '/api';
+const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '/api').trim();
+const API_BASE = configuredApiBase.replace(/\/$/, '');
 
 function getAuthHeaders(extra = {}) {
   const token = typeof window !== 'undefined' ? localStorage.getItem('pawscare_token') : null;
