@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "jest --runInBand"
   },
   "dependencies": {
     "leaflet": "^1.9.4",
@@ -18,10 +19,18 @@
     "react-router-dom": "^7.18.3"
   },
   "devDependencies": {
+    "@babel/core": "^7.29.19",
+    "@babel/preset-env": "^7.29.17",
+    "@babel/preset-react": "^7.29.17",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.3",
     "@types/leaflet": "^1.9.8",
     "@types/react": "^18.2.66",
     "@types/react-dom": "^18.2.22",
     "@vitejs/plugin-react": "^4.2.1",
+    "babel-jest": "^30.5.2",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
     "vite": "^5.1.6"
   }
 }
